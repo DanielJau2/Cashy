@@ -648,6 +648,50 @@ body.reg .head{position:static;flex:0 0 auto;background:none;margin-bottom:4px;}
 #toast.act{pointer-events:auto;cursor:pointer;}
 #toast .ta{color:var(--acc);font-weight:800;margin-left:8px;}
 
+/* ===== sesión de captura (v6.9) =====
+   Modo "ponerme al día": fecha pegajosa arriba, mic que no se apaga, y una
+   cola de tarjetitas que se guardan todas juntas al final. */
+.capwrap{padding:0 16px 140px;}
+.caphead{position:sticky;top:0;z-index:12;background:var(--bg);padding:10px 0 12px;margin:0 0 4px;}
+.capdate{display:flex;align-items:center;gap:10px;width:100%;background:var(--panel);border:1px solid var(--line);
+  border-radius:18px;padding:12px 14px;cursor:pointer;text-align:left;}
+.capdate .cd1{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:700;}
+.capdate .cd2{font-family:var(--fd);font-size:22px;line-height:1.1;color:var(--text);font-weight:800;}
+.capdate .cdic{margin-left:auto;color:var(--acc);display:flex;}
+.capquick{display:flex;gap:8px;margin-top:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;}
+.capquick button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--dim);
+  border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;}
+.capquick button.on{background:var(--acc);border-color:var(--acc);color:#fff;}
+.capbar{display:flex;gap:10px;align-items:flex-end;margin:12px 0 6px;}
+.capbar textarea{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--text);
+  font-size:15px;font-family:inherit;padding:12px 14px;resize:none;max-height:34vh;line-height:1.35;}
+.capmic{flex:0 0 54px;height:54px;border-radius:50%;border:none;background:#fff;color:var(--acc);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.18);}
+.capmic.rec{background:#e0453a;color:#fff;animation:cappulse 1.4s ease-in-out infinite;}
+@keyframes cappulse{0%,100%{box-shadow:0 0 0 0 rgba(224,69,58,.45);}50%{box-shadow:0 0 0 12px rgba(224,69,58,0);}}
+.caphint{font-size:12.5px;color:var(--dim);line-height:1.45;margin:2px 0 10px;}
+.capitem{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:13px 14px;margin-bottom:10px;
+  display:flex;gap:12px;align-items:flex-start;animation:capin .22s cubic-bezier(.2,.8,.3,1);}
+@keyframes capin{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+.capitem.dudo{border-color:var(--gold,#e0a500);background:linear-gradient(180deg,rgba(224,165,0,.07),transparent);}
+.capitem .ci1{flex:1;min-width:0;}
+.capitem .cim{font-family:var(--fd);font-size:23px;line-height:1;color:var(--text);font-weight:800;}
+.capitem .cic{font-size:13.5px;color:var(--text);margin-top:4px;font-weight:600;}
+.capitem .cid{font-size:12.5px;color:var(--dim);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.capitem .ciw{font-size:12px;color:var(--gold,#e0a500);margin-top:5px;font-weight:700;}
+.capitem .cix{display:flex;flex-direction:column;gap:8px;}
+.capitem .cix button{background:none;border:1px solid var(--line);border-radius:12px;color:var(--dim);
+  width:36px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.capempty{text-align:center;color:var(--dim);font-size:14px;padding:26px 10px;line-height:1.5;}
+.capfoot{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(var(--safeb) + 12px);
+  background:linear-gradient(180deg,transparent,var(--bg) 26%);z-index:14;display:flex;gap:10px;}
+.capfoot .btn{flex:1;white-space:nowrap;}
+.capfoot .btn.primary{flex:2 1 0%;}
+.capfoot .btn.ghost{flex:1 1 0%;}
+.capaviso{position:fixed;left:0;right:0;bottom:calc(var(--safeb) + 74px);z-index:14;text-align:center;
+  font-size:12.5px;font-weight:700;color:var(--gold,#e0a500);pointer-events:none;}
+body.capturando .tabbar{display:none;}
+
 /* barra de scroll estable: la tab bar ya no salta cuando el contenido cambia de alto */
 html{scrollbar-gutter:stable;}
 @media (min-width:900px){
@@ -946,31 +990,220 @@ function fromISO(s){ return new Date(s+"T12:00:00"); }
 function addDays(isoStr,n){ var d=fromISO(isoStr); d.setDate(d.getDate()+n); return iso(d); }
 var MESES={enero:0,febrero:1,marzo:2,abril:3,mayo:4,junio:5,julio:6,agosto:7,septiembre:8,setiembre:8,octubre:9,noviembre:10,diciembre:11};
 var DIAS={domingo:0,lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6};
-function parseDate(text, baseISO){
+var MES_ALT="(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)";
+
+/* v6.9 — gramática de captura atrasada (backfill).
+   Meter 3 meses de movimientos exige decir fechas PASADAS de mil formas.
+   Todo lo de aquí se resuelve contra `baseISO` (la fecha de la sesión de
+   captura, no necesariamente hoy), así "ayer" dentro de una sesión del 15 de
+   mayo es el 14 de mayo. */
+
+/* días 1-31 dichos en palabras + ordinales del primero ("el quince de mayo") */
+var DIA_PAL={primero:1,primer:1,"1o":1,"1ro":1,"1er":1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,
+  nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,
+  diecinueve:19,veinte:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,
+  veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,"treinta y uno":31,treintaiuno:31};
+var DIA_ALT=Object.keys(DIA_PAL).sort(function(a,b){return b.length-a.length;}).map(escapeRe).join("|");
+/* cantidades chicas para "hace N semanas/meses" */
+/* "hace quince días" es LA forma de decir dos semanas en español: las cantidades
+   habladas llegan hasta 31, igual que los días del mes. */
+var CANT_PAL={un:1,una:1};
+(function(){ for(var k in DIA_PAL){ if(!/^\d/.test(k)) CANT_PAL[k]=DIA_PAL[k]; } })();
+var CANT_ALT=Object.keys(CANT_PAL).sort(function(a,b){return b.length-a.length;}).map(escapeRe).join("|");
+/* muletillas al estimar: "hace COMO tres semanas", "hace UNOS cinco días" */
+var CANT_MUL="(?:como|unos|unas|casi|apenas|tipo|algun[oa]s?|mas\\s+o\\s+menos|aproximadamente|cosa\\s+de|poco\\s+mas\\s+de|ya)";
+function numDia(s){ s=String(s==null?"":s).trim(); if(/^\d{1,2}$/.test(s)) return parseInt(s,10); return DIA_PAL[s]||null; }
+function numCant(s){ s=String(s==null?"":s).trim(); if(/^\d{1,3}$/.test(s)) return parseInt(s,10); return CANT_PAL[s]||null; }
+
+function ymd(y,m,d){ return iso(new Date(y,m,d,12,0,0)); }
+function ultimoDia(y,m){ return new Date(y,m+1,0).getDate(); }
+/* suma meses conservando fin de mes (31 ene − 1 mes = 31 dic; 31 mar − 1 mes = 28/29 feb) */
+function addMonths(isoStr,n){
+  var b=fromISO(isoStr), y=b.getFullYear(), m=b.getMonth()+n, d=b.getDate();
+  var t=new Date(y,m,1,12,0,0);
+  return ymd(t.getFullYear(),t.getMonth(),Math.min(d,ultimoDia(t.getFullYear(),t.getMonth())));
+}
+/* día+mes: sin año explícito, si cae en el futuro respecto a la base es del año anterior */
+/* `limite` = hasta cuándo puede llegar una fecha sin sonar a futuro. Es el día
+   REAL, no la base: dentro de una sesión de captura del 1 de mayo, "el 20 de
+   mayo" es un día que ya pasó, no el año pasado. Se usa max(base, hoy) para que
+   la base mande cuando sea posterior (tests con fechas fijas). */
+function fechaDiaMes(baseISO,dia,mes,anioTxt,anioPasado,limiteISO){
+  var b=fromISO(baseISO), lim=fromISO(limiteISO||baseISO), y;
+  if(anioTxt){ y=parseInt(anioTxt,10); if(String(anioTxt).length===2) y=2000+y; }
+  else{
+    y=b.getFullYear();
+    if(anioPasado) y-=1;
+    else if(new Date(y,mes,dia,12,0,0) > new Date(lim.getFullYear(),lim.getMonth(),lim.getDate(),23,59,59)) y-=1;
+  }
+  return ymd(y,mes,Math.min(dia,ultimoDia(y,mes)));
+}
+/* día del mes de la BASE; si cae en futuro, es del mes anterior ("el 5" un día 2).
+   Si ese mes no tiene ese día ("el 31" estando en mayo → abril no tiene 31),
+   sigue retrocediendo hasta el mes que sí lo tenga: quien dice "el 31" se
+   refiere a un 31 real, no al último día de un mes cualquiera. */
+function fechaDiaSuelto(baseISO,dia,limiteISO){
+  var b=fromISO(baseISO), lim=fromISO(limiteISO||baseISO), y=b.getFullYear(), m=b.getMonth();
+  if(new Date(y,m,dia,12,0,0) > new Date(lim.getFullYear(),lim.getMonth(),lim.getDate(),23,59,59)){ var t=new Date(y,m-1,1,12,0,0); y=t.getFullYear(); m=t.getMonth(); }
+  for(var i=0;i<13&&dia>ultimoDia(y,m);i++){ var t2=new Date(y,m-1,1,12,0,0); y=t2.getFullYear(); m=t2.getMonth(); }
+  return ymd(y,m,Math.min(dia,ultimoDia(y,m)));
+}
+/* "a principios / mediados / finales de X" → 5 / 15 / 25 */
+function diaAprox(p){ return /princip|inicio|comienz/.test(p)?5:(/mediad|mitad/.test(p)?15:25); }
+
+function parseDate(text, baseISO, hoyISO){
   baseISO=baseISO||todayISO();
   var t=normAlnum(text), raw=deaccent(String(text==null?"":text).toLowerCase()), m;
+  var LIM=hoyISO||todayISO(); if(LIM<baseISO) LIM=baseISO;   /* ver fechaDiaMes */
+
+  /* ---- relativas cerradas (las de siempre) ---- */
   if(/(^|\s)antier($|\s)/.test(t)||/anteayer/.test(t)) return {date:addDays(baseISO,-2), match:(/anteayer/.test(t)?"anteayer":"antier")};
   if(/(^|\s)anoche($|\s)/.test(t)) return {date:addDays(baseISO,-1), match:"anoche"};
   if(/(^|\s)antenoche($|\s)/.test(t)) return {date:addDays(baseISO,-2), match:"antenoche"};
   if(/(^|\s)ayer($|\s)/.test(t)) return {date:addDays(baseISO,-1), match:"ayer"};
   if(/pasado manana/.test(t)) return {date:addDays(baseISO,2), match:"pasado manana"};
-  if(/(^|\s)manana($|\s)/.test(t)) return {date:addDays(baseISO,1), match:"manana"};
+  /* "manana" es ambiguo tras normAlnum: día siguiente vs parte del día.
+     Con artículo ("la/esta/toda/una mañana") es hora, no fecha — y confundirlo
+     mandaba la captura al FUTURO robándose de paso el monto y el lugar. */
+  if(/(^|\s)manana($|\s)/.test(t) && !/\b(?:la|una|esta|toda)\s+manana\b/.test(t)) return {date:addDays(baseISO,1), match:"manana"};
   if(/(^|\s)hoy($|\s)/.test(t)) return {date:baseISO, match:"hoy"};
-  m=t.match(/hace\s+(\d{1,3})\s+dias?/); if(m) return {date:addDays(baseISO,-parseInt(m[1],10)), match:m[0]};
-  m=t.match(/(\d{1,2})\s+de\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)/);
-  if(m){ var dd=parseInt(m[1],10),mo=MESES[m[2]],base=fromISO(baseISO),yr=base.getFullYear(),cand=new Date(yr,mo,dd,12,0,0);
-    if(cand>new Date(base.getFullYear(),base.getMonth(),base.getDate(),23,59,59)) cand=new Date(yr-1,mo,dd,12,0,0);
-    return {date:iso(cand), match:m[0]}; }
+
+  /* ---- "hace N días / semanas / meses" ---- */
+  m=t.match(new RegExp("hace\\s+(?:"+CANT_MUL+"\\s+)*(?:(\\d{1,3})|("+CANT_ALT+"))\\s+dias?\\b"));
+  if(m){ var nd=numCant(m[1]||m[2]); if(nd!=null) return {date:addDays(baseISO,-nd), match:m[0]}; }
+  m=t.match(/hace\s+(?:un\s+)?mes\s+y\s+medio\b/);
+  if(m) return {date:addDays(baseISO,-45), match:m[0]};
+  m=t.match(new RegExp("hace\\s+(?:"+CANT_MUL+"\\s+)*(?:(\\d{1,3})|("+CANT_ALT+"))\\s+semanas?\\b"));
+  if(m){ var ns=numCant(m[1]||m[2]); if(ns!=null) return {date:addDays(baseISO,-7*ns), match:m[0]}; }
+  m=t.match(new RegExp("hace\\s+(?:"+CANT_MUL+"\\s+)*(?:(\\d{1,3})|("+CANT_ALT+"))\\s+mes(?:es)?\\b"));
+  if(m){ var nm=numCant(m[1]||m[2]); if(nm!=null) return {date:addMonths(baseISO,-nm), match:m[0]}; }
+
+  /* ---- "el jueves de la semana pasada": el día DENTRO de esa semana ----
+     Tiene que ir antes que la regla de "semana pasada", que si no se la come y
+     los siete días daban el mismo resultado (base−7). */
+  m=t.match(/(?:el\s+)?(domingo|lunes|martes|miercoles|jueves|viernes|sabado)\s+de\s+la\s+semana\s+(pasada|antepasada|antes\s+pasada)\b/);
+  if(m){
+    var refSem=addDays(baseISO, /ante/.test(m[2])?-14:-7);
+    var rs=fromISO(refSem), dowRs=(rs.getDay()+6)%7;            /* lunes = 0 */
+    var lunes=addDays(refSem,-dowRs), objSem=(DIAS[m[1]]+6)%7;  /* domingo va al final */
+    return {date:addDays(lunes,objSem), match:m[0]};
+  }
+
+  /* ---- "el fin de semana pasado" / "el finde pasado" → el sábado ---- */
+  m=t.match(/(?:el\s+)?(?:fin\s+de\s+semana|finde)\s+(pasado|antepasado)\b/);
+  if(m){
+    var refFs=addDays(baseISO, /ante/.test(m[1])?-14:-7);
+    var fs=fromISO(refFs), dowFs=(fs.getDay()+6)%7;
+    return {date:addDays(addDays(refFs,-dowFs),5), match:m[0]};  /* sábado de esa semana */
+  }
+
+  /* ---- "la semana pasada / antepasada" ---- */
+  m=t.match(/(?:la\s+)?semana\s+(pasada|antepasada|antes\s+pasada)\b/);
+  if(m) return {date:addDays(baseISO, /ante/.test(m[1])?-14:-7), match:m[0]};
+
+  /* ---- "el 15 del mes pasado" (día + mes relativo) ----
+     OJO con el límite de palabra: sin el (?:^|\s) inicial, "mediados" termina
+     en "dos" y "a mediados del mes pasado" se leía como "el 2 del mes pasado". */
+  m=t.match(new RegExp("(?:^|\\s)(?:el\\s+)?(?:dia\\s+)?("+DIA_ALT+"|\\d{1,2})\\s+del\\s+mes\\s+(pasado|antepasado)\\b"));
+  if(m){ var dmp=numDia(m[1]);
+    if(dmp!=null){ var bm=fromISO(addMonths(baseISO, /ante/.test(m[2])?-2:-1));
+      return {date:ymd(bm.getFullYear(),bm.getMonth(),Math.min(dmp,ultimoDia(bm.getFullYear(),bm.getMonth()))), match:m[0].trim()}; } }
+
+  /* ---- "a principios/mediados/finales de mayo | del mes pasado" ---- */
+  m=t.match(new RegExp("a\\s+(principios?|inicios?|comienzos?|mediados?|final(?:es)?|fin(?:es)?)\\s+de\\s+("+MES_ALT+")(?:\\s+de(?:l)?\\s+(\\d{2,4}))?"));
+  if(m) return {date:fechaDiaMes(baseISO,diaAprox(m[1]),MESES[m[2]],m[3],false,LIM), match:m[0]};
+  m=t.match(/a\s+(principios?|inicios?|comienzos?|mediados?|final(?:es)?|fin(?:es)?)\s+del\s+mes\s+(pasado|antepasado)\b/);
+  if(m){ var ba=fromISO(addMonths(baseISO, /ante/.test(m[2])?-2:-1));
+    return {date:ymd(ba.getFullYear(),ba.getMonth(),diaAprox(m[1])), match:m[0]}; }
+  m=t.match(/a\s+(principios?|inicios?|comienzos?|mediados?|final(?:es)?|fin(?:es)?)\s+de(?:\s+este)?\s+mes\b/);
+  if(m){ var be=fromISO(baseISO); return {date:ymd(be.getFullYear(),be.getMonth(),diaAprox(m[1])), match:m[0]}; }
+  /* "el último día del mes (pasado)" — muy usado para renta y servicios */
+  m=t.match(/(?:el\s+)?ultimo(?:\s+dia)?\s+del\s+mes(?:\s+(pasado|antepasado))?\b/);
+  if(m){ var bu=fromISO(m[1]?addMonths(baseISO,/ante/.test(m[1])?-2:-1):baseISO);
+    return {date:ymd(bu.getFullYear(),bu.getMonth(),ultimoDia(bu.getFullYear(),bu.getMonth())), match:m[0]}; }
+
+  /* ---- "12 de enero [de 2026 | del año pasado]" · admite día en palabras
+     y el "día" de en medio ("el primer día de abril") ---- */
+  m=t.match(new RegExp("(?:^|\\s)(?:el\\s+)?("+DIA_ALT+"|\\d{1,2})\\s+(?:dia\\s+)?de\\s+("+MES_ALT+")(?:\\s+de(?:l)?\\s+(?:ano\\s+)?(\\d{2,4}))?(?:\\s+del?\\s+ano\\s+(pasado))?"));
+  if(m){ var d1p=numDia(m[1]);
+    if(d1p!=null) return {date:fechaDiaMes(baseISO,d1p,MESES[m[2]],m[3],!!m[4],LIM), match:m[0].trim()}; }
+
+  /* ---- "mayo 7" (mes primero) y "9 mayo" (sin "de") ---- */
+  m=t.match(new RegExp("(?:^|\\s)("+MES_ALT+")\\s+(\\d{1,2})(?:\\s+de(?:l)?\\s+(\\d{4}))?\\b"));
+  if(m){ var dmf=parseInt(m[2],10);
+    if(dmf>=1&&dmf<=31) return {date:fechaDiaMes(baseISO,dmf,MESES[m[1]],m[3],false,LIM), match:m[0].trim()}; }
+  m=t.match(new RegExp("(?:^|\\s)(?:el\\s+)?(\\d{1,2})\\s+("+MES_ALT+")\\b"));
+  if(m){ var dsd=parseInt(m[1],10);
+    if(dsd>=1&&dsd<=31) return {date:fechaDiaMes(baseISO,dsd,MESES[m[2]],null,false,LIM), match:m[0].trim()}; }
+
+  /* ---- 13/01/24 ---- */
   m=raw.match(/(^|\s)(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?(?=$|\s)/);
   if(m){ var d1=parseInt(m[2],10),d2=parseInt(m[3],10),yy=m[4];
     if(d1>=1&&d1<=31&&d2>=1&&d2<=12){ var y=yy?(yy.length===2?2000+parseInt(yy,10):parseInt(yy,10)):fromISO(baseISO).getFullYear();
       var mraw=m[0].trim(); return {date:iso(new Date(y,d2-1,d1,12,0,0)), match:(text.indexOf(mraw)>=0?mraw:(m[2]+"/"+m[3]))}; } }
+
+  /* ---- días de la semana ---- */
   for(var name in DIAS){ if(hasKw(t,name)){ var future=/proximo|que viene|siguiente/.test(t);
     var b2=fromISO(baseISO),cur=b2.getDay(),target=DIAS[name],diff;
-    if(future){ diff=(target-cur+7)%7; if(diff===0)diff=7; } else { diff=(cur-target+7)%7; if(diff===0)diff=7; diff=-diff; }
-    var dm=t.match(new RegExp("(?:el\\s+)?"+name+"(?:\\s+(?:pasad[oa]|proximo|que viene|siguiente|antepasad[oa]))?"));
-    return {date:addDays(baseISO,diff), match:(dm?dm[0]:name)}; } }
+    if(future){ diff=(target-cur+7)%7; if(diff===0)diff=7; }
+    else { diff=(cur-target+7)%7; if(diff===0)diff=7; diff=-diff;
+      /* "el sábado ANTEpasado" es una semana más atrás; el regex ya lo limpiaba
+         del texto pero la aritmética lo ignoraba (error mudo de 7 días). */
+      if(new RegExp("(?:el\\s+)?"+name+"\\s+antepasad[oa]").test(t)) diff-=7; }
+    /* el "el" opcional debe ser palabra suelta: en "la comida DEL sábado" el
+       match salía como "el sabado" y luego no se podía limpiar del texto. */
+    var dm=t.match(new RegExp("(?:^|\\s)((?:el\\s+)?"+name+"(?:\\s+(?:pasad[oa]|proximo|que viene|siguiente|antepasad[oa]))?)"));
+    return {date:addDays(baseISO,diff), match:(dm?dm[1]:name)}; } }
+
+  /* ---- "el mes pasado" a secas ---- */
+  m=t.match(/(?:el\s+)?mes\s+(pasado|antepasado)\b/);
+  if(m) return {date:addMonths(baseISO, /ante/.test(m[1])?-2:-1), match:m[0]};
+
+  /* ---- "el 5" / "el día 18": día suelto del mes de contexto.
+     GUARDA: exige artículo ("el"/"día") y que lo siguiente sea fin de frase o
+     una palabra de continuación conocida. Sin esto, "en el 7 eleven" o
+     "el 3 mosqueteros" se leerían como fecha. ---- */
+  /* "de" solo cuenta como continuación si lo que sigue es ámbito ("el 5 de
+     ratones"): con "de" suelto, "compré el 6 de cerveza" o "el 2 por 1" se
+     leían como fechas. */
+  var SIG="(?:$|\\s+(?:con|en|al|a|y|e|para|pesos?|varos?|ratones|ratoncit[oa]s?|conjunt[oa]s?|compartid[oa]s?|personal(?:es)?|efectivo|cash|mi|mis|su|la|el|los|las|un|una|sin|mas|tarjeta|tdc|debito|credito|pague|pago|gaste|compre|puse|fue|fueron)\\b"+
+    "|\\s+de\\s+(?:ratones|ratoncit[oa]s?|gastos?|conjunt[oa]s?|compartid[oa]s?|personal(?:es)?|efectivo|contado)\\b"+
+    "|\\s+de\\s*$)";   /* el ámbito ya se limpió antes de leer la fecha y dejó "de" al final */
+  m=t.match(new RegExp("(?:^|\\s)(?:el\\s+dia|el|dia)\\s+("+DIA_ALT+"|\\d{1,2})(?="+SIG+")"));
+  if(m){ var dsu=numDia(m[1]);
+    if(dsu!=null&&dsu>=1&&dsu<=31) return {date:fechaDiaSuelto(baseISO,dsu,LIM), match:m[0].trim()}; }
+
   return {date:baseISO, match:null};
+}
+/* quita del texto ORIGINAL un match que viene normalizado (sin acentos ni
+   puntuación). Sin esto, "el miércoles pasado" nunca se limpiaba del detalle
+   porque el match decía "miercoles". */
+var ACC_CLS={a:"[aáàä]",e:"[eéèë]",i:"[iíìï]",o:"[oóòö]",u:"[uúùü]",n:"[nñ]",c:"[cç]"};
+function reFlex(s){
+  var out="";
+  s=String(s==null?"":s);
+  for(var i=0;i<s.length;i++){
+    var ch=s[i];
+    if(ch===" "){ out+="[\\s.,;:°º/_-]+"; continue; }
+    if(ACC_CLS[ch]){ out+=ACC_CLS[ch]; continue; }
+    out+=ch.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  }
+  return new RegExp(out,"i");
+}
+/* Quita el match SOLO si es palabra completa. Sin esto, un match que empieza
+   en "el" se comía la "d" de "del" ("la comida del sábado" → "la comida d").
+   Se busca a mano en vez de usar lookbehind, que iOS viejo no soporta. */
+function esLetra(ch){ return !!ch && /[0-9a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]/.test(ch); }
+function stripMatch(text,match){
+  if(!match) return text;
+  var str=String(text), re=new RegExp(reFlex(match).source,"gi"), m;
+  while((m=re.exec(str))!==null){
+    if(!m[0].length){ re.lastIndex++; continue; }
+    var antes=str[m.index-1], despues=str[m.index+m[0].length];
+    if(esLetra(antes)||esLetra(despues)){ re.lastIndex=m.index+1; continue; }
+    return str.slice(0,m.index)+" "+str.slice(m.index+m[0].length);
+  }
+  return str;
 }
 function formatDateMD(isoStr){ var d=fromISO(isoStr); return (d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(-2); }
 
@@ -1080,6 +1313,82 @@ function parseMSI(text){
   return 1;
 }
 
+/* ==================== fonética española (v6.9) ====================
+   El dictado escribe lo que OYE: "santa ander", "bibi a", "like you", "nu bank".
+   Los alias son lista fija con match exacto, así que cualquier variante se
+   perdía. Esto compara por SONIDO, y solo como ÚLTIMO RECURSO: si el match
+   exacto encontró algo, la fonética ni se ejecuta (no puede romper lo que ya
+   funciona). Y si dos candidatos empatan, NO adivina: devuelve null y el campo
+   queda vacío para que la UI lo pinte en ámbar. Un dato mal metido en 3 meses
+   de captura cuesta más que un campo vacío. */
+function claveFon(s){
+  var t=normAlnum(s).replace(/\s+/g,"");
+  var out="";
+  for(var i=0;i<t.length;i++){
+    var c=t[i], n=t[i+1]||"";
+    if(c==="h") continue;                                   /* muda */
+    if(c==="c"&&n==="h"){ out+="C"; i++; continue; }         /* ch */
+    if(c==="l"&&n==="l"){ out+="Y"; i++; continue; }         /* ll = y */
+    if(c==="q"&&n==="u"){ out+="K"; i++; continue; }         /* qu = k */
+    if(c==="r"&&n==="r"){ out+="R"; i++; continue; }
+    if(c==="c"){ out+=/[ei]/.test(n)?"S":"K"; continue; }    /* cero=sero, casa=kasa */
+    if(c==="g"){ out+=/[ei]/.test(n)?"J":"G"; continue; }    /* gente=jente */
+    if(c==="z"||c==="s") { out+="S"; continue; }             /* seseo */
+    if(c==="v"||c==="b") { out+="B"; continue; }             /* betacismo */
+    if(c==="y") { out+="Y"; continue; }
+    if(c==="j") { out+="J"; continue; }
+    if(c==="k") { out+="K"; continue; }
+    if(c==="w") { out+="B"; continue; }
+    if(c==="x") { out+="KS"; continue; }
+    if(c==="n"&&n==="n"){ out+="N"; i++; continue; }
+    if(/[0-9]/.test(c)){ out+=c; continue; }
+    out+=c.toUpperCase();
+  }
+  return out.replace(/(.)\1+/g,"$1");                        /* colapsa dobles */
+}
+function lev(a,b){
+  if(a===b) return 0;
+  var la=a.length, lb=b.length;
+  if(!la) return lb; if(!lb) return la;
+  var prev=new Array(lb+1), cur=new Array(lb+1), i, j;
+  for(j=0;j<=lb;j++) prev[j]=j;
+  for(i=1;i<=la;i++){
+    cur[0]=i;
+    for(j=1;j<=lb;j++){
+      var cost=(a[i-1]===b[j-1])?0:1;
+      cur[j]=Math.min(cur[j-1]+1, prev[j]+1, prev[j-1]+cost);
+    }
+    for(j=0;j<=lb;j++) prev[j]=cur[j];
+  }
+  return prev[lb];
+}
+function simFon(a,b){
+  var ka=claveFon(a), kb=claveFon(b);
+  if(!ka||!kb) return 0;
+  if(ka===kb) return 1;
+  var mx=Math.max(ka.length,kb.length);
+  return 1-(lev(ka,kb)/mx);
+}
+/* candidatos = [[texto, valor], …]. Devuelve {valor,score} o null si empata. */
+function mejorFonetico(frase, candidatos, umbral){
+  umbral=umbral||0.82;
+  var k=claveFon(frase);
+  if(k.length<4) return null;                    /* muy corto: pura coincidencia */
+  var mejor=null, segundo=null;
+  for(var i=0;i<candidatos.length;i++){
+    var kc=candidatos[i][2] || (candidatos[i][2]=claveFon(candidatos[i][0]));
+    if(Math.abs(kc.length-k.length)>Math.max(2,Math.round(k.length*0.34))) continue;   /* prefiltro barato */
+    var s=(kc===k)?1:(1-(lev(k,kc)/Math.max(k.length,kc.length)));
+    if(s<umbral) continue;
+    if(!mejor||s>mejor.score){ segundo=mejor; mejor={valor:candidatos[i][1], score:s}; }
+    else if(!segundo||s>segundo.score) segundo={valor:candidatos[i][1], score:s};
+  }
+  if(!mejor) return null;
+  /* empate entre valores DISTINTOS → no adivina */
+  if(segundo && segundo.valor!==mejor.valor && (mejor.score-segundo.score)<0.06) return null;
+  return mejor;
+}
+
 /* ---------------------- cuentas ---------------------- */
 function aliasIn(str){ // str normalizado; devuelve cuenta de la 1ª alias que aparezca
   for(var i=0;i<CUR_ALIASES.length;i++){ if(hasKw(str,CUR_ALIASES[i][0])) return CUR_ALIASES[i][1]; }
@@ -1092,7 +1401,7 @@ function firstTDCIn(str){
 /* cuenta de pago: la que sigue a "con / tarjeta / tdc"; o "efectivo/cash" suelto */
 var ACC_FILLER="(?:la|el|mi|un|una|tarjeta|tdc|de|del|credito|debito)";
 function escRe(x){ return x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); }
-function detectAccount(text){
+function detectAccount(text, sinFonetica){
   var t=normAlnum(text);
   /* "en/a X" solo señala CUENTA si hay verbo de dinero-entrando; si no, "en costco" es la tienda */
   var MOVE_RE=/\b(ingres\w*|deposit\w*|reembols\w*|devolv\w*|devuelv\w*|abon\w*|cayo|cayeron|entro|entraron|llego|llegaron|llega|transfer\w*|recib\w*|retir\w*|nomina)\b/;
@@ -1110,7 +1419,45 @@ function detectAccount(text){
     }
   }
   if(hasKw(t,"en efectivo")||hasKw(t,"efectivo")) return "Cash";
-  return null;
+  if(sinFonetica) return null;
+  /* último recurso: la cuenta mal oída ("con santa ander", "con la laik yu") */
+  return detectAccountFon(t);
+}
+/* Solo entra si el match exacto falló. Exige que la ventana venga después de
+   un conector de pago ("con", "tarjeta", "tdc", "pagué"), igual que el matcher
+   exacto — sin eso, cualquier palabra parecida se volvería una cuenta. */
+var ACC_CONECT={con:1,tarjeta:1,tdc:1,pague:1,pago:1,pagando:1,compre:1};
+var ACC_PUENTE={la:1,el:1,mi:1,un:1,una:1,de:1,del:1,credito:1,debito:1,tarjeta:1,tdc:1};
+var _fonAcc=null, _fonAccSig=null;
+function candidatosCuenta(){
+  var sig=CUR_ALIASES.length+"|"+(CUR_ALIASES[0]?CUR_ALIASES[0][0]:"");
+  if(_fonAcc && _fonAccSig===sig) return _fonAcc;
+  _fonAccSig=sig;
+  _fonAcc=CUR_ALIASES.map(function(a){ return [a[0],a[1],claveFon(a[0])]; });
+  return _fonAcc;
+}
+function detectAccountFon(t){ var r=detectAccountFonSpan(t); return r?r.acc:null; }
+/* además de la cuenta, devuelve QUÉ palabras la produjeron: sin eso, lo mal
+   oído ("santa ander") se quedaba en el detalle del movimiento. */
+function detectAccountFonSpan(t){
+  var toks=String(t||"").split(" ").filter(Boolean);
+  if(!toks.length) return null;
+  var cands=candidatosCuenta(), mejor=null;
+  for(var i=0;i<toks.length;i++){
+    /* ¿hay conector antes, saltando palabras puente? */
+    var conector=false;
+    for(var j=i-1,st=0; j>=0 && st<6; j--,st++){
+      if(ACC_CONECT[toks[j]]){ conector=true; break; }
+      if(!ACC_PUENTE[toks[j]]) break;
+    }
+    if(!conector) continue;
+    for(var w=1; w<=2 && i+w<=toks.length; w++){
+      var frase=toks.slice(i,i+w).join(" ");
+      var r=mejorFonetico(frase,cands,0.82);
+      if(r && (!mejor || r.score>mejor.score)) mejor={acc:r.valor, score:r.score, frase:frase};
+    }
+  }
+  return mejor||null;
 }
 
 /* ---------------------- transferencias ---------------------- */
@@ -1151,13 +1498,45 @@ function detectType(normText){
   for(i=0;i<INCOME_VERBS.length;i++) if(hasKw(normText,INCOME_VERBS[i])) return "Ingreso";
   return "Egreso";
 }
-function detectCategory(normText, ctx){
+function detectCategory(normText, ctx, sinFonetica){
   ctx=ctx||{};
   if(ctx.customRules){ for(var c=0;c<ctx.customRules.length;c++){ if(hasKw(normText,normAlnum(ctx.customRules[c][0]))) return ctx.customRules[c][1]; } }
   if(ctx.learn && ctx.learn.places){ for(var p in ctx.learn.places){ if(p && hasKw(normText,p)) return ctx.learn.places[p]; } }
   for(var r=0;r<INCOME_REFUND.length;r++) if(hasKw(normText,INCOME_REFUND[r])) return "Reembolsable";
   for(var i=0;i<RULES.length;i++){ if(hasKw(normText,RULES[i][0])) return RULES[i][1]; }
-  return null;
+  if(sinFonetica) return null;
+  /* último recurso: el lugar mal oído ("en el bete rinario", "de netflis") */
+  return detectCategoryFon(normText, ctx);
+}
+/* umbral más alto que en cuentas: hay ~300 keywords de categoría y equivocarse
+   de categoría es silencioso (el monto se registra igual, mal clasificado). */
+var _fonCat=null, _fonCatSig=null;
+function candidatosCategoria(ctx){
+  var extra=[];
+  if(ctx.customRules) ctx.customRules.forEach(function(r){ extra.push([normAlnum(r[0]),r[1]]); });
+  if(ctx.learn&&ctx.learn.places) for(var p in ctx.learn.places) extra.push([p,ctx.learn.places[p]]);
+  var sig=RULES.length+"|"+extra.length;
+  if(!_fonCat || _fonCatSig!==sig){
+    _fonCatSig=sig;
+    _fonCat=RULES.filter(function(r){ return r[0].length>=5; }).map(function(r){ return [r[0],r[1],claveFon(r[0])]; });
+  }
+  if(!extra.length) return _fonCat;
+  return _fonCat.concat(extra.filter(function(e){ return e[0].length>=5; }).map(function(e){ return [e[0],e[1],claveFon(e[0])]; }));
+}
+var CAT_STOP={gaste:1,pague:1,compre:1,pesos:1,peso:1,ratones:1,conjunto:1,personal:1,efectivo:1,tarjeta:1,credito:1,debito:1,meses:1,mes:1,dias:1,dia:1,semana:1,semanas:1,hace:1,ayer:1,antier:1,manana:1};
+function detectCategoryFon(normText, ctx){
+  var toks=String(normText||"").split(" ").filter(Boolean);
+  if(!toks.length) return null;
+  var cands=candidatosCategoria(ctx||{}), mejor=null;
+  for(var i=0;i<toks.length;i++){
+    if(CAT_STOP[toks[i]]||toks[i].length<4||/^\d+$/.test(toks[i])) continue;
+    for(var w=1; w<=2 && i+w<=toks.length; w++){
+      var frase=toks.slice(i,i+w).join(" ");
+      var r=mejorFonetico(frase,cands,0.86);
+      if(r && (!mejor || r.score>mejor.score)) mejor=r;
+    }
+  }
+  return mejor? mejor.valor : null;
 }
 var PLACE_STOP={de:1,en:1,el:1,la:1,los:1,las:1,un:1,una:1,por:1,para:1,con:1,me:1,mi:1,ayer:1,hoy:1,antier:1,pesos:1,peso:1,y:1,del:1,al:1,tarjeta:1};
 function extractPlace(text){
@@ -1170,7 +1549,8 @@ function extractPlace(text){
   return out.map(titleWord).join(" ");
 }
 function titleWord(w){ return w.charAt(0).toUpperCase()+w.slice(1); }
-function extractDetails(text, amountMatch, accountName, placeName){
+var BRIDGE_ACC={con:1,pagando:1,pague:1,pago:1,la:1,el:1,mi:1,un:1,una:1,tarjeta:1,tdc:1,de:1,del:1,credito:1,debito:1};
+function extractDetails(text, amountMatch, accountName, placeName, extraDrop){
   var t=text; if(amountMatch) t=t.replace(new RegExp(escapeRe(amountMatch),"i")," ");
   /* frases de MSI completas fuera: "a 3 meses sin intereses", "6 msi", "diferido a 12" */
   t=t.replace(/\b(?:a\s+)?\d{1,2}\s*(?:msi|meses(?:\s+sin\s+intereses)?|mses|mensualidades)\b/gi," ");
@@ -1182,7 +1562,7 @@ function extractDetails(text, amountMatch, accountName, placeName){
   var drop={};
   if(accountName){
     var accAls=CUR_ALIASES.filter(function(x){return x[1]===accountName;}).map(function(x){return x[0].split(" ");});
-    var BRIDGE={con:1,pagando:1,pague:1,pago:1,la:1,el:1,mi:1,un:1,una:1,tarjeta:1,tdc:1,de:1,del:1,credito:1,debito:1};
+    var BRIDGE=BRIDGE_ACC;
     accAls.forEach(function(al){
       for(var i=0;i+al.length<=toks.length;i++){
         var hit=true; for(var k=0;k<al.length;k++) if(toks[i+k]!==al[k]){hit=false;break;}
@@ -1192,6 +1572,19 @@ function extractDetails(text, amountMatch, accountName, placeName){
         while(j>=0&&steps<6&&BRIDGE[toks[j]]){ drop[j]=1; if(toks[j]==="con"||toks[j]==="pague"||toks[j]==="pagando"||toks[j]==="pago") break; j--; steps++; }
       }
     });
+  }
+  /* la cuenta detectada POR SONIDO: sus palabras tal como se oyeron */
+  if(extraDrop){
+    var ed=normAlnum(extraDrop).split(" ").filter(Boolean);
+    if(ed.length){
+      for(var ie=0;ie+ed.length<=toks.length;ie++){
+        var he=true; for(var ke=0;ke<ed.length;ke++) if(toks[ie+ke]!==ed[ke]){he=false;break;}
+        if(!he) continue;
+        for(var k2e=0;k2e<ed.length;k2e++) drop[ie+k2e]=1;
+        var je=ie-1,ste=0;
+        while(je>=0&&ste<6&&BRIDGE_ACC[toks[je]]){ drop[je]=1; if(/^(con|pague|pagando|pago)$/.test(toks[je])) break; je--; ste++; }
+      }
+    }
   }
   /* el lugar ya extraído no se repite: quita sus tokens + preposición previa */
   if(placeName){
@@ -1229,6 +1622,60 @@ function extractDetails(text, amountMatch, accountName, placeName){
   return s?s.charAt(0).toUpperCase()+s.slice(1):"";
 }
 
+/* ============ aprendizaje de correcciones (v6.9) ============
+   El motor ya aprendía lugares al GUARDAR. Lo que no hacía era aprender de
+   que le corrijas: si dictas "en el changarro" y le cambias la categoría a
+   Restaurante 40 veces, la 41 seguía igual. Ahora la 3ª ya la acierta.
+
+   Guardado en DB.learn.corr = { "campo|palabra": {valor, n, ts} }.
+   - Se aprende del SOBRANTE de la frase (lugar + detalle), nunca del monto,
+     la fecha o la cuenta: eso ya lo entiende bien.
+   - Hace falta verlo 2 veces para aplicarlo (n>=2): una corrección suelta
+     puede ser un dedazo, dos son un patrón.
+   - Solo se aplica si el match exacto NO resolvió: jamás pisa lo que dijiste
+     de forma explícita. */
+var APRE_STOP={de:1,del:1,en:1,el:1,la:1,los:1,las:1,un:1,una:1,unos:1,unas:1,por:1,para:1,con:1,sin:1,mi:1,mis:1,
+  que:1,como:1,muy:1,mas:1,menos:1,ayer:1,hoy:1,antier:1,anoche:1,manana:1,pesos:1,peso:1,varos:1,
+  gaste:1,pague:1,compre:1,puse:1,cobraron:1,fueron:1,son:1,cosa:1,cosas:1,algo:1,ratones:1,conjunto:1,personal:1};
+function tokensAprendibles(texto){
+  var toks=normAlnum(texto).split(" ").filter(Boolean), out=[];
+  for(var i=0;i<toks.length;i++){
+    var w=toks[i];
+    if(APRE_STOP[w]||w.length<4||/^\d+$/.test(w)) continue;
+    if(aliasIn(w)) continue;                                  /* eso ya es una cuenta */
+    out.push(w);
+    if(i+1<toks.length && !APRE_STOP[toks[i+1]] && toks[i+1].length>=3 && !/^\d+$/.test(toks[i+1])) out.push(w+" "+toks[i+1]);
+    if(out.length>=8) break;
+  }
+  return out;
+}
+function aprenderCorreccion(corr, texto, campo, valor, ts){
+  corr=corr||{};
+  if(!texto||!campo||!valor) return corr;
+  ts=ts||Date.now();
+  tokensAprendibles(texto).forEach(function(tk){
+    var k=campo+"|"+tk, e=corr[k];
+    if(e && e.valor===valor){ e.n=(e.n||1)+1; e.ts=ts; }
+    else corr[k]={valor:valor,n:1,ts:ts};                     /* cambió de opinión: vuelve a empezar */
+  });
+  return corr;
+}
+function aprendizajeEn(texto, campo, corr, minN){
+  if(!corr) return null;
+  minN=minN||2;
+  var toks=normAlnum(texto).split(" ").filter(Boolean), mejor=null;
+  for(var i=0;i<toks.length;i++){
+    for(var w=2;w>=1;w--){
+      if(i+w>toks.length) continue;
+      var e=corr[campo+"|"+toks.slice(i,i+w).join(" ")];
+      if(!e||(e.n||0)<minN) continue;
+      /* gana el patrón más específico (bigrama) y, a igualdad, el más visto */
+      if(!mejor||w>mejor.w||(w===mejor.w&&e.n>mejor.n)) mejor={valor:e.valor,n:e.n,w:w};
+    }
+  }
+  return mejor?mejor.valor:null;
+}
+
 /* ---------------------- parseo principal ---------------------- */
 function parseText(text, ctx){
   ctx=ctx||{}; var baseISO=ctx.today||todayISO();
@@ -1255,8 +1702,8 @@ function parseText(text, ctx){
      (ratoncita) son ambiguos y ahí el regalo tiene prioridad, como siempre. */
   var gift=(!sharedPhrase&&!paidBy)?detectCashGift(giftSrc, ctx):null;
   if(gift){
-    var dR=parseDate(text, baseISO);
-    var noD=dR.match? text.replace(new RegExp(escapeRe(dR.match),"i")," ") : text;
+    var dR=parseDate(text, baseISO, ctx.hoy);
+    var noD=stripMatch(text, dR.match);
     var aR=parseAmount(noD);
     var noA=(aR&&aR.match)? noD.replace(new RegExp(escapeRe(aR.match),"i")," ") : noD;
     return {
@@ -1264,35 +1711,49 @@ function parseText(text, ctx){
       category:"Efectivo", account:"Cash", place:"",
       details:stripGiftWords(noA, ctx.personAliases),
       shared:true, cashGift:gift,
-      matched:{date:!!dR.match, amount:!!aR, category:true, account:false}
+      matched:{date:!!dR.match, amount:!!aR, category:true, account:false},
+      conf:{date:dR.match?1:0.5, amount:aR?1:0, account:1, category:1}
     };
   }
   var norm=normAlnum(text);
 
   var xfer=parseTransfer(text, ctx);
-  var dateRes=parseDate(text, baseISO);
+  var dateRes=parseDate(text, baseISO, ctx.hoy);
 
   if(xfer){
     return {
       kind:"transfer", date:dateRes.date, amount:xfer.amount,
       fromAccount:xfer.from, toAccount:xfer.to, tdcpay:!!xfer.tdcpay, toAmount:(typeof xfer.toAmount==="number"?xfer.toAmount:null),
       msi:xfer.msi||1, details:"", category:"Transferencias",
-      matched:{date:!!dateRes.match, amount:xfer.amount!=null, transfer:true}
+      matched:{date:!!dateRes.match, amount:xfer.amount!=null, transfer:true},
+      conf:{date:dateRes.match?1:0.5, amount:(xfer.amount!=null)?1:0,
+            account:(xfer.from&&xfer.to)?1:0.4, category:1}
     };
   }
 
-  var noDate=dateRes.match? text.replace(new RegExp(escapeRe(dateRes.match),"i")," ") : text;
+  var noDate=stripMatch(text, dateRes.match);
   var noMsi=noDate.replace(/\b(?:a\s+)?\d{1,2}\s*(?:msi|meses(?:\s+sin\s+intereses)?|mses)\b/gi," ");
   var amtRes=parseAmount(noMsi), amount=amtRes?amtRes.amount:null;
-  var account=detectAccount(text)||ctx.account||"Cash";
-  var category=detectCategory(norm, ctx), type=detectType(norm);
+  /* v6.9 — se distingue lo ENTENDIDO de lo ADIVINADO: primero el match exacto,
+     luego el fonético, y si nada pegó, el default. La UI pinta en ámbar todo lo
+     que no venga de un match exacto para que revises solo lo dudoso. */
+  var accExacto=detectAccount(text,true);
+  var accApre=accExacto?null:aprendizajeEn(norm,"account",ctx.corr);
+  var accFonR=(accExacto||accApre)?null:detectAccountFonSpan(norm);
+  var accFon=accFonR?accFonR.acc:null;
+  var account=accExacto||accApre||accFon||ctx.account||"Cash";
+  var catExacto=detectCategory(norm, ctx, true);
+  var catApre=catExacto?null:aprendizajeEn(norm,"category",ctx.corr);
+  var catFon=(catExacto||catApre)?null:detectCategoryFon(norm, ctx);
+  var category=catExacto||catApre||catFon, type=detectType(norm);
   var rmap=ctx.renames||CUR_RENAMES;
   if(category && rmap[category]) category=rmap[category];
   if(category && CATS[category]){ var k=CATS[category].kind; if(k==="in")type="Ingreso"; else if(k==="out")type="Egreso"; }
   if(!category){ var oi=(type==="Ingreso")?"Otros Ingresos":null; category=(oi&&rmap[oi])?rmap[oi]:oi; }
-  var place=extractPlace(noDate), details=extractDetails(noDate, amtRes?amtRes.match:null, account, place);
+  var place=extractPlace(noDate), details=extractDetails(noDate, amtRes?amtRes.match:null, account, place, accFonR?accFonR.frase:null);
   var et=(category&&CATS[category])?(type==="Egreso"?CATS[category].et:""):"";
-  var msi=isTDC(account)?parseMSI(text):1;
+  /* MSI sobre el texto SIN la fecha: "hace 2 meses" no son 2 meses sin intereses */
+  var msi=isTDC(account)?parseMSI(noDate):1;
 
   if(shared){
     var learnedSh=null;
@@ -1303,7 +1764,14 @@ function parseText(text, ctx){
     kind:"txn", date:dateRes.date, amount:amount, type:type, category:category,
     account:account, place:place, details:details, expenseType:et, msi:msi, shared:shared,
     paidByPartner:(paidBy==="partner"),
-    matched:{date:!!dateRes.match, amount:!!amtRes, category:!!category, account:!!detectAccount(text)}
+    matched:{date:!!dateRes.match, amount:!!amtRes, category:!!category, account:!!(accExacto||accFon)},
+    /* 1 = lo dijiste tal cual · 0.75 = lo deduje por sonido · ≤0.5 = default */
+    conf:{
+      date:   dateRes.match?1:0.5,
+      amount: amtRes?1:0,
+      account: accExacto?1:(accApre?0.9:(accFon?0.75:(ctx.account?0.5:0.35))),
+      category: catExacto?1:(catApre?0.9:(catFon?0.75:(category?0.5:0)))
+    }
   };
 }
 
@@ -1354,16 +1822,27 @@ function parseMulti(text, ctx){
   text=stripGreeting(text);
   var today=ctx.today||todayISO();
   // 1º conectores (coma/"y"/";"…); 2º por montos (dictado sin puntuación)
-  var pieces=String(text||"").split(/\s*(?:,|\+|;|\bo\b| y | e | pero | aunque | tambien | también | mas | más | luego | despues | después )\s*/i).map(function(s){return s.trim();}).filter(Boolean);
+  /* La coma separa movimientos ("200 en tacos, 300 en uber") PERO también es
+     separador de miles ("2,000"). Se blindan las comas entre dígitos antes de
+     cortar y se restauran después: sin esto "$1,250.50 de renta" entraba como
+     $1 + $250.50 — y en la sesión de captura no hay confirmación que lo cache. */
+  var MILES="\u0000";
+  var protegido=String(text||"").replace(/(\d)\s*,\s*(\d{3})\b/g,"$1"+MILES+"$2");
+  var pieces=protegido.split(/\s*(?:,|\+|;|\bo\b| y | e | pero | aunque | tambien | también | mas | más | luego | despues | después )\s*/i)
+    .map(function(s){return s.split(MILES).join(",").trim();}).filter(Boolean);
   if(pieces.length<2){ pieces=splitMovements(text)||[text]; }
   if(!pieces || pieces.length<2){ return [parseText(text,ctx)]; }
   var out=[], valid=0, carryDate=today, carryAcct=ctx.account||"Cash";
   pieces.forEach(function(p){
+    /* La fecha se lee ANTES de descartar el segmento: "el 15 de abril, 200 en
+       tacos, 300 en uber" tiene un primer trozo sin monto que solo anuncia la
+       fecha. Si se descartaba antes de mirarla, los 20 movimientos siguientes
+       caían en "hoy" — en silencio, que es lo peor para una captura atrasada. */
+    var dm=parseDate(p, today, ctx.hoy);
     var det=detectAccount(p);
     var r=parseText(p, Object.assign({},ctx,{account: det||carryAcct}));
-    if(r.amount==null) return;
+    if(r.amount==null){ if(dm.match) carryDate=dm.date; return; }
     if(det) carryAcct=det;
-    var dm=parseDate(p, today);
     if(dm.match){ carryDate=dm.date; } else { r.date=carryDate; }
     r._seg=p; out.push(r); valid++;
   });
@@ -1639,9 +2118,12 @@ var api={
   configureCategories:configureCategories,catList:catList,catsMap:catsMap,catGroups:catGroups,renameMap:renameMap,
   COLS_NORMAL:COLS_NORMAL,COLS_TDC:COLS_TDC,
   deaccent:deaccent,normAlnum:normAlnum,hasKw:hasKw,
-  iso:iso,todayISO:todayISO,fromISO:fromISO,addDays:addDays,parseDate:parseDate,formatDateMD:formatDateMD,
+  iso:iso,todayISO:todayISO,fromISO:fromISO,addDays:addDays,addMonths:addMonths,parseDate:parseDate,formatDateMD:formatDateMD,
+  reFlex:reFlex,stripMatch:stripMatch,
   parseAmount:parseAmount,normalizeNumber:normalizeNumber,parseMSI:parseMSI,
   detectAccount:detectAccount,aliasIn:aliasIn,firstTDCIn:firstTDCIn,parseTransfer:parseTransfer,
+  claveFon:claveFon,simFon:simFon,mejorFonetico:mejorFonetico,detectAccountFon:detectAccountFon,detectAccountFonSpan:detectAccountFonSpan,detectCategoryFon:detectCategoryFon,
+  aprenderCorreccion:aprenderCorreccion,aprendizajeEn:aprendizajeEn,tokensAprendibles:tokensAprendibles,
   detectType:detectType,detectCategory:detectCategory,extractPlace:extractPlace,extractDetails:extractDetails,
   parseText:parseText,parseMulti:parseMulti,expenseTypeFor:expenseTypeFor,
   activeEntries:activeEntries,cashDelta:cashDelta,computeBalance:computeBalance,
@@ -1674,7 +2156,7 @@ function persist(){ try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}
 function save(){ persist(); if(session&&!applyingRemote) scheduleSync(); }
 function blankDB(){ return {schemaVersion:SCHEMA,updatedAt:0,
   settings:{startingBalance:0,startingBalanceDate:E.todayISO(),webhookUrl:"",reminderTime:"21:00",catET:{},favAccounts:["Cash","BBVA Dr","Openbank","LikeU"],lastAccount:"Cash",customRules:[]},
-  entries:{},learn:{places:{}}}; }
+  entries:{},learn:{places:{},corr:{}}}; }
 function migrate(d){
   if(!d||typeof d!=="object"||Array.isArray(d)) d=blankDB();
   d.schemaVersion=SCHEMA;
@@ -1723,7 +2205,7 @@ function migrate(d){
   if(typeof sm.defaultSplitP1!=="number") sm.defaultSplitP1=70;
   sm.webhookUrl=sm.webhookUrl||"";
   if(!d.entries||typeof d.entries!=="object"||Array.isArray(d.entries)) d.entries={};
-  if(!d.learn||typeof d.learn!=="object") d.learn={places:{}}; d.learn.places=d.learn.places||{}; d.learn.placeNames=d.learn.placeNames||{};
+  if(!d.learn||typeof d.learn!=="object") d.learn={places:{}}; d.learn.places=d.learn.places||{}; d.learn.placeNames=d.learn.placeNames||{}; if(!d.learn.corr||typeof d.learn.corr!=="object") d.learn.corr={};
   for(var id in d.entries){ var e=d.entries[id];
     e.exported=!!e.exported; e.deleted=!!e.deleted;
     if(e.kind!=="transfer"){ e.kind="txn"; if(!e.account) e.account="Cash"; if(typeof e.msi!=="number") e.msi=1; if(typeof e.tags!=="string") e.tags="";
@@ -2128,7 +2610,7 @@ function entriesFor(scope){
 function catInitial(c){ return (c||"?").replace(/[^A-Za-zÁÉÍÓÚÑ]/,"").charAt(0).toUpperCase()||"$"; }
 function otherProf(){ return prof()==="p1"?"p2":"p1"; }
 /* En dictado, si no mencionas cuenta el default es EFECTIVO (Cash); el pad sí usa la cuenta activa. */
-function parseCtx(){ return {today:E.todayISO(),learn:DB.learn,customRules:DB.settings.customRules,account:"Cash",me:prof(),personAliases:personAliases(),placesShared:DB.sharedMeta.places}; }
+function parseCtx(){ return {today:E.todayISO(),learn:DB.learn,corr:(DB.learn&&DB.learn.corr)||null,customRules:DB.settings.customRules,account:"Cash",me:prof(),personAliases:personAliases(),placesShared:DB.sharedMeta.places}; }
 function jsq(s){ return String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'"); }
 function unq(s){ return String(s).replace(/\\'/g,"'").replace(/\\\\/g,"\\"); }
 function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
@@ -2142,6 +2624,9 @@ var V={tab:"reg",prevTab:"reg",mode:"Gasto",amt:"",cat:null,
 
 /* ===== iconos ===== */
 var IC={
+  /* v6.9: lápiz para editar una tarjetita de la cola de captura.
+     La guardia universal de v26 exige que todo ico() usado exista. */
+  pencil:'<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14.5 5.5l4 4"/>',
   reg:'<path d="M12 5v14M5 12h14"/>',
   saldo:'<rect x="3" y="6" width="18" height="12" rx="2.4"/><circle cx="12" cy="12" r="2.2"/><path d="M6 9v6M18 9v6"/>',
   hist:'<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4l3 2"/>',
@@ -2186,9 +2671,9 @@ function ico(n,s){s=s||22;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0
 
 /* ===== render ===== */
 function render(){
-  document.body.className=(V.tab==="reg")?"reg":V.tab;
+  document.body.className=((V.tab==="reg")?"reg":V.tab)+((V.tab==="reg"&&capOn())?" capturando":"");
   var app=document.getElementById("app");
-  if(V.tab==="reg") app.innerHTML=viewReg();
+  if(V.tab==="reg") app.innerHTML=(capOn()?viewCapture():viewReg());
   else if(V.tab==="saldo") app.innerHTML=viewSaldo();
   else if(V.tab==="hist") app.innerHTML=viewHist();
   else if(V.tab==="res") app.innerHTML=viewResumen();
@@ -2267,6 +2752,12 @@ function viewReg(){
       '<div class="pad">'+pad+'</div>'+
       '<div class="saverow"><button class="btn primary" onclick="quickSave()">'+ico("check",20)+' Guardar</button>'+
       '<button class="btn primary padplus" title="Tarjeta completa" onclick="openSheetFromPad()">'+ico("plus",24)+'</button></div>'+
+      /* v6.9 — entrada a la sesión de captura (ponerse al día con lo atrasado) */
+      '<button class="row rowbtn" style="margin-top:12px" onclick="startCapture()">'+
+        '<span class="ric">'+ico("repeat",19)+'</span>'+
+        '<span class="rtx"><b>Ponerme al día</b><small>'+(CAP.items.length?(CAP.items.length+" en la cola · "+esc(capDateLabel())):"Captura varios de una fecha, sin confirmar uno por uno")+'</small></span>'+
+        '<span class="rar">'+ico("chevL",16)+'</span>'+
+      '</button>'+
     '</div>'+
     '<aside class="reg-side">'+regSideHTML()+'</aside>';
 }
@@ -2322,11 +2813,21 @@ function micFinalize(){
   if(__micStopWatch){ clearTimeout(__micStopWatch); __micStopWatch=null; }
   if(__micSilence){ clearTimeout(__micSilence); __micSilence=null; }
   killRecog();
+  if(capOn()){ var ec=document.getElementById("capText"); if(ec&&ec.value.trim()) capSubmit(); return; }
   var el=document.getElementById("nlText"); if(el&&el.value.trim()) interpret();
 }
 function micArmSilence(){
   if(__micSilence) clearTimeout(__micSilence);
-  /* si ya hay texto y llevas 8s sin decir nada, cerramos y analizamos solos */
+  /* Fuera de captura: 8s sin hablar → cierra y analiza.
+     En captura: 2.5s → suelta la tarjetita y SIGUE escuchando, que es lo que
+     permite dictar veinte movimientos seguidos sin tocar el teléfono. */
+  if(capOn()){
+    __micSilence=setTimeout(function(){
+      var el=document.getElementById("capText");
+      if(micWanted && el && el.value.trim()){ capSubmit(); micArmSilence(); }
+    },2500);
+    return;
+  }
   __micSilence=setTimeout(function(){
     var el=document.getElementById("nlText");
     if(micWanted && el && el.value.trim()) micFinalize();
@@ -2343,7 +2844,7 @@ function micSession(){
       var fin="", intr="";
       for(var i=ev.resultIndex;i<ev.results.length;i++){ var r=ev.results[i]; if(r.isFinal) fin+=r[0].transcript+" "; else intr+=r[0].transcript; }
       if(fin) dictBuffer+=fin;
-      var el=document.getElementById("nlText"); if(el){ el.value=(dictBuffer+intr).trim(); autoGrow(el); }
+      var el=document.getElementById(capOn()?"capText":"nlText"); if(el){ el.value=(dictBuffer+intr).trim(); autoGrow(el); }
       micArmSilence();
     };
     recog.onerror=function(e){
@@ -2373,7 +2874,7 @@ function startDictation(){
   if(micWanted||recognizing){ stopDictation(); return; }   // 2º toque = parar y analizar
   dictBuffer=""; micWanted=true; __micRetried=false; __micLast=Date.now();
   micSession();
-  if(recognizing) toast("Escuchando… habla lo que quieras; toca de nuevo (o calla 8s) para analizar");
+  if(recognizing) toast(capOn()?"Escuchando… dicta uno tras otro; cada pausa suelta una tarjeta":"Escuchando… habla lo que quieras; toca de nuevo (o calla 8s) para analizar");
 }
 function stopDictation(){
   micWanted=false;
@@ -2448,6 +2949,366 @@ function openSheetFromPad(){
   if(V.mode==="Transferencia"){ openSheet(null,null,"Nueva transferencia",{kind:"transfer",date:E.todayISO(),amount:currentAmount(),fromAccount:V.xferFrom,toAccount:V.xferTo,details:"",msi:1}); return; }
   var type=(V.mode==="Ingreso")?"Ingreso":"Egreso";
   openSheet({date:E.todayISO(),amount:currentAmount(),type:type,category:V.cat,account:V.account,place:"",details:"",expenseType:V.cat?etFor(V.cat,type):"",msi:1},null,"Nuevo registro");
+}
+
+/* ============================================================================
+   SESIÓN DE CAPTURA (v6.9) — "ponerme al día"
+
+   El problema: registrar 3 meses atrasados con el flujo normal son cientos de
+   confirmaciones (dictas → tarjeta → confirmas → repites), y hay que decir la
+   fecha en CADA movimiento.
+
+   La sesión resuelve las dos cosas:
+   - FECHA PEGAJOSA: la dices una vez y todo lo que dictes después cae ahí.
+     Dentro de la sesión "ayer" es relativo a la fecha de la sesión, no a hoy
+     (el motor ya lo soportaba: es ctx.today).
+   - COLA: cada movimiento cae a una lista sin confirmar. Confirmas al final,
+     todos juntos. Lo dudoso se marca en ámbar; lo seguro ni lo tocas.
+
+   La cola vive en localStorage APARTE de DB (cashy_captura_v1): es un borrador
+   local, no dato sincronizable. Así una sesión a medias no puede ensuciar el
+   blob compartido ni pelearse con mergeDB. Al guardar, los movimientos entran
+   a DB por la vía normal (commitTxn) y sincronizan como siempre.
+   ========================================================================== */
+/* OJO con el orden: `capLoad()` tiene que correr DESPUÉS de estas
+   declaraciones. Estaba invocado allá arriba junto a `migrate(DB)` y, por
+   hoisting, `CAP_KEY` valía undefined: la cola pendiente jamás se restauraba y
+   Daniel no tenía forma de saber que seguía ahí. */
+var CAP_KEY="cashy_captura_v1";
+var CAP={on:false,date:null,items:[]};
+var capEditIndex=null;
+
+function capLoad(){
+  try{
+    var r=JSON.parse(localStorage.getItem(CAP_KEY)||"null");
+    if(r&&typeof r==="object"&&Array.isArray(r.items))
+      CAP={on:!!r.on,date:r.date||E.todayISO(),
+           /* un solo hueco en el arreglo dejaba Registrar muerto y sin salida
+              (la tab bar está oculta en la sesión): se filtra siempre */
+           items:r.items.filter(function(x){ return x && typeof x==="object" && typeof x.amount==="number"; })};
+  }catch(e){ CAP={on:false,date:null,items:[]}; }
+}
+var __capQuota=false;
+function capSave(){
+  try{ localStorage.setItem(CAP_KEY,JSON.stringify(CAP)); __capQuota=false; }
+  catch(e){
+    /* sin espacio: la cola en RAM sigue, pero NO sobrevive a cerrar la app */
+    if(!__capQuota){ __capQuota=true; toast("⚠ Sin espacio: guarda ya lo capturado (no se está respaldando)"); }
+  }
+}
+function capCtx(){ var c=parseCtx(); c.today=CAP.date||E.todayISO(); return c; }
+function capOn(){ return !!CAP.on; }
+
+function startCapture(){
+  capLoad();
+  CAP.on=true; if(!CAP.date) CAP.date=E.todayISO();
+  capSave(); V.tab="reg"; buzz(6); render(); window.scrollTo(0,0);
+}
+function endCapture(force){
+  if(!force && CAP.items.length && !confirm("Tienes "+CAP.items.length+" movimiento(s) sin guardar en la cola. ¿Salir de todas formas? (se quedan guardados para después)")) return;
+  CAP.on=false; capSave(); render(); window.scrollTo(0,0);
+}
+function capSetDate(iso){
+  if(!iso) return;
+  CAP.date=iso; capSave();
+  if(capOn()) render();
+  toast("Capturando "+capDateLabel(),true);
+}
+function capDateLabel(iso){
+  iso=iso||CAP.date||E.todayISO();
+  try{
+    var d=E.fromISO(iso), hoy=E.todayISO();
+    var txt=d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
+    if(iso===hoy) txt+=" · hoy";
+    else if(iso===E.addDays(hoy,-1)) txt+=" · ayer";
+    return txt.charAt(0).toUpperCase()+txt.slice(1);
+  }catch(e){ return iso; }
+}
+function capShiftDate(n){ capSetDate(E.addDays(CAP.date||E.todayISO(),n)); }
+function capPickDate(ev){
+  var el=document.getElementById("capDateInput"); if(!el) return;
+  el.value=CAP.date||E.todayISO();
+  if(el.showPicker){ try{ el.showPicker(); return; }catch(e){} }
+  el.click();
+}
+
+/* ---- de un resultado del motor a una tarjetita de la cola ---- */
+function capDraftFrom(r,frase){
+  var base={_frase:frase||"",_conf:r.conf||null};
+  if(r.kind==="transfer"){
+    return Object.assign(base,{kind:"transfer",date:r.date,amount:r.amount||0,
+      toAmount:(typeof r.toAmount==="number"?r.toAmount:null),
+      fromAccount:r.fromAccount||V.xferFrom,toAccount:r.toAccount||V.xferTo,details:r.details||"",msi:r.msi||1});
+  }
+  if(r.cashGift){
+    var g=r.cashGift;
+    return Object.assign(base,{kind:"txn",date:r.date,amount:r.amount||0,type:"Egreso",category:"Efectivo",
+      account:"Cash",place:"",details:r.details||"",tags:"",expenseType:"",msi:1,
+      scope:"shared",paidBy:g.from,splitP1:(g.to==="p1"?100:0)});
+  }
+  var sh=!!r.shared;
+  return Object.assign(base,{kind:"txn",date:r.date,amount:r.amount||0,type:r.type||"Egreso",
+    category:r.category||null,account:r.account||"Cash",place:r.place||"",details:r.details||"",tags:"",
+    expenseType:(sh||!r.category)?"":etFor(r.category,r.type||"Egreso"),
+    msi:r.msi||1,scope:sh?"shared":"personal",
+    paidBy:sh?(r.paidByPartner?otherProf():prof()):undefined,
+    splitP1:sh?defaultSplit():undefined});
+}
+
+/* ---- qué hay que revisar de una tarjetita (lo ámbar) ---- */
+function capDudas(m){
+  var d=[];
+  if(m.kind==="transfer"){ if(!m.fromAccount||!m.toAccount) d.push("cuentas"); return d; }
+  if(!m.category) d.push("falta categoría");
+  var c=m._conf||{};
+  if(m.category && c.category!=null && c.category<1) d.push(c.category>=0.9?"categoría aprendida":"categoría por sonido");
+  /* NO decir la cuenta no es una duda: el default (efectivo) es la regla del
+     dictado desde v6.5 y se ve en la tarjeta. Si marcáramos eso, casi todo
+     saldría en ámbar y el ámbar dejaría de significar algo. Solo avisamos
+     cuando la cuenta la DEDUJIMOS: por sonido o por lo aprendido. */
+  if(c.account!=null && c.account<1 && c.account>=0.7) d.push(c.account>=0.9?"cuenta aprendida":"cuenta por sonido");
+  return d;
+}
+
+/* ---- entrada de texto: dictado, escritura o pegado de varios renglones ---- */
+function capInterpret(texto){
+  texto=String(texto==null?"":texto).trim();
+  if(!texto) return 0;
+  /* un renglón por movimiento: sirve igual para dictar seguido que para pegar
+     lo que traes escrito en el Google Sheet (los tabs se vuelven espacios) */
+  var lineas=texto.split(/[\n\r]+/).map(function(s){ return s.replace(/\t+/g," ").trim(); }).filter(Boolean);
+  var n=0, comandos=0;
+  lineas.forEach(function(ln){
+    if(capComando(ln)){ comandos++; return; }
+    var drafts=[];
+    try{ drafts=E.parseMulti(ln,capCtx()); }catch(e){ drafts=[]; }
+    drafts.forEach(function(r){
+      if(!(r.amount>0)) return;
+      CAP.items.push(capDraftFrom(r,ln)); n++;
+    });
+  });
+  capSave();
+  var sinEntender=lineas.length-comandos-n;
+  if(!n && !comandos) toast("No le entendí monto a eso");
+  else if(sinEntender>0 && lineas.length>1) toast(n+" agregados · "+sinEntender+" renglón(es) sin monto que no entendí");
+  return n;
+}
+
+/* ---- comandos de voz de la sesión (v6.9) ----
+   Se revisan ANTES de intentar registrar. Todos exigen que la frase NO traiga
+   monto nuevo (salvo la corrección de monto, que lo exige), así una frase de
+   gasto normal jamás se confunde con un comando. */
+function capComando(txt){
+  var t=E.normAlnum(txt);
+  if(!t) return false;
+  var ult=CAP.items.length?CAP.items[CAP.items.length-1]:null;
+  var m;
+
+  /* separadores explícitos: "siguiente", "otro", "ya" */
+  if(/^(siguiente|otro|otra|ya|listo|siguiente movimiento)$/.test(t)) return true;
+
+  /* borrar el último */
+  if(/^(borrala|borralo|borra la ultima|borra el ultimo|quitala|quitalo|quita la ultima|elimina la ultima|elimina el ultimo|deshacer|esa no|esa no va|no esa no)$/.test(t)){
+    if(ult){ CAP.items.pop(); capSave(); if(capOn()) render(); toast("Quitado de la cola"); }
+    return true;
+  }
+  /* vaciar */
+  if(/^(borra todo|limpia la cola|vacia la cola)$/.test(t)){
+    if(CAP.items.length && confirm("¿Vaciar los "+CAP.items.length+" movimientos de la cola?")){ CAP.items=[]; capSave(); if(capOn()) render(); }
+    return true;
+  }
+
+  /* corregir el MONTO del último: "no, eran 350".
+     GUARDA: solo si lo que sigue es EL PURO MONTO. "era 500 de gasolina" trae
+     categoría, así que es un movimiento nuevo, no una corrección. */
+  m=t.match(/^(?:no,?\s*)?(?:era|eran|fueron|son|es)\s+(.+)$/);
+  if(m && ult){
+    var a=E.parseAmount(m[1]);
+    if(a && a.amount>0){
+      var sobra=E.normAlnum(E.stripMatch(m[1],a.match)).split(" ")
+        .filter(function(x){ return x && !/^(pesos?|varos?|mxn|en|de|la|el|los|las|un|una)$/.test(x); });
+      if(!sobra.length){ ult.amount=a.amount; capSave(); if(capOn()) render(); toast("Monto → "+money(a.amount)); return true; }
+    }
+  }
+
+  /* corregir la CUENTA del último: "esa fue con la bbva" */
+  if(ult && ult.kind!=="transfer" && /^(esa|ese|eso|esa fue|ese fue|fue|cambiale la cuenta|ponla|ponlo)\b/.test(t) && E.parseAmount(t)==null){
+    var acc=E.detectAccount(t);
+    if(acc){ ult.account=acc; if(!E.isTDC(acc)) ult.msi=1; ult._conf=Object.assign({},ult._conf||{},{account:1});
+      capSave(); if(capOn()) render(); toast("Cuenta → "+acc); return true; }
+  }
+
+  /* corregir la CATEGORÍA del último: "cámbiala a restaurante" / "esa es de súper" */
+  m=t.match(/^(?:cambiala|cambialo|ponla|ponlo|esa es|ese es|era|marcala|marcalo)\s+(?:a|al|de|del|en|como)?\s*(.+)$/);
+  if(m && ult && ult.kind!=="transfer" && E.parseAmount(t)==null){
+    var cat=capBuscaCat(m[1]);
+    if(cat){ ult.category=cat; ult.expenseType=(ult.scope==="shared")?"":etFor(cat,ult.type||"Egreso");
+      ult._conf=Object.assign({},ult._conf||{},{category:1});
+      capAprenderDe(ult,"category",cat);
+      capSave(); if(capOn()) render(); toast("Categoría → "+cat); return true; }
+  }
+
+  /* cambiar la FECHA de la sesión: "el 16 de mayo", "ahora el 3", "cambia al lunes".
+     GUARDA: la frase tiene que ser SOLO una fecha. Se quita la fecha del texto
+     y lo que sobre debe ser nada (o puro relleno). Así "350 el 16 de mayo en
+     tacos" sigue siendo un movimiento.
+     Ojo: no sirve pedir "que no traiga números" — "el 16 de mayo" TIENE un 16.
+     Por eso primero se resuelve la fecha y después se mira el sobrante. */
+  if(t.split(" ").length<=8){
+    var limpio=t.replace(/^(?:ahora|luego|despues|cambia(?:te|mos)?|vamonos|vamos|pasa(?:te)?|pon(?:te|le)?|sigue|seguimos|dia|fecha)\s+(?:al?\s+|con\s+el\s+|con\s+|para\s+el\s+|el\s+)?/,"");
+    /* "cambia al 16" → "el 16". Pero un número SOLO ("20", que es lo que suelta
+       el mic si haces una pausa a media frase) NO puede mover el día: se movía
+       en silencio y todo lo siguiente caía en otra fecha. */
+    if(/^\d{1,2}$/.test(limpio) && limpio!==t) limpio="el "+limpio;
+    var d=E.parseDate(limpio,capBaseFecha(limpio));
+    if(d.match){
+      var resto=E.normAlnum(E.stripMatch(limpio,d.match)).split(" ")
+        .filter(function(x){ return x && !/^(el|la|los|las|de|del|dia|fecha|ya|pues|entonces|porfa|please)$/.test(x); });
+      if(!resto.length){ capSetDate(d.date); return true; }
+    }
+  }
+  return false;
+}
+/* Desde dónde se mide una fecha dicha COMO COMANDO de la sesión.
+   No puede ser siempre la fecha de la sesión: estando en el 15 de mayo, decir
+   "el 16 de mayo" se leería como futuro y el motor lo mandaría a 2025. Pero
+   tampoco puede ser siempre hoy: "ayer" tiene que seguir siendo relativo al
+   día que estás capturando. Entonces:
+   · fecha con mes nombrado o dd/mm  → se ancla al día REAL (se toma tal cual)
+   · día suelto ("el 16")            → cualquier día del mes que capturas
+   · lo demás (ayer, hace 3 días…)   → relativo a la sesión */
+function capBaseFecha(frag){
+  var hoy=E.todayISO(), ses=CAP.date||hoy;
+  if(/(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)/.test(frag)
+     || /\d{1,2}[\/\-]\d{1,2}/.test(frag)) return hoy;
+  if(!/(ayer|antier|anteayer|anoche|antenoche|hoy|manana|semana|mes|hace|lunes|martes|miercoles|jueves|viernes|sabado|domingo|principios|mediados|finales|fines)/.test(frag)){
+    try{
+      var d=E.fromISO(ses), fin=E.iso(new Date(d.getFullYear(),d.getMonth()+1,0,12,0,0));
+      return (fin>hoy)?hoy:fin;      /* nunca se ancla en el futuro real */
+    }catch(e){}
+  }
+  return ses;
+}
+/* categoría por nombre dicho: exacta, luego por reglas, luego por sonido */
+function capBuscaCat(frag){
+  var q=E.normAlnum(frag), cats=E.catList();
+  for(var i=0;i<cats.length;i++) if(E.normAlnum(cats[i])===q) return cats[i];
+  for(var j=0;j<cats.length;j++) if(q && E.normAlnum(cats[j]).indexOf(q)===0) return cats[j];
+  var porRegla=E.detectCategory(q,capCtx());
+  if(porRegla) return porRegla;
+  var r=E.mejorFonetico(q,cats.map(function(c){return [E.normAlnum(c),c];}),0.86);
+  return r?r.valor:null;
+}
+
+/* ---- aprendizaje: cada corrección tuya enseña al motor ---- */
+function capAprenderDe(item,campo,valor){
+  if(!item||!valor) return;
+  var texto=[item.place,item.details].filter(Boolean).join(" ");
+  if(!texto) texto=item._frase||"";
+  if(!texto) return;
+  DB.learn.corr=E.aprenderCorreccion(DB.learn.corr||{},texto,campo,valor,Date.now());
+  save();
+}
+
+/* ---- la cola en pantalla ---- */
+function viewCapture(){
+  var items=CAP.items;
+  var cards=items.map(function(m,i){
+    var dudas=capDudas(m), amb=dudas.length?" dudo":"";
+    var linea2,linea3="";
+    if(m.kind==="transfer"){
+      linea2=esc(m.fromAccount||"?")+" → "+esc(m.toAccount||"?");
+    }else{
+      linea2=esc(m.category||"Sin categoría")+' <span style="color:var(--dim);font-weight:500">· '+esc(m.account)+(m.scope==="shared"?" · 🐭":"")+(m.msi>1?(" · "+m.msi+" MSI"):"")+'</span>';
+      var desc=[m.place,m.details].filter(Boolean).join(" · ");
+      if(desc) linea3='<div class="cid">'+esc(desc)+'</div>';
+    }
+    return '<div class="capitem'+amb+'">'+
+      '<div class="ci1" onclick="capEdit('+i+')" style="cursor:pointer">'+
+        '<div class="cim">'+esc(money(m.amount))+'</div>'+
+        '<div class="cic">'+linea2+'</div>'+linea3+
+        (dudas.length?('<div class="ciw">revisa: '+esc(dudas.join(" · "))+'</div>'):'')+
+      '</div>'+
+      '<div class="cix">'+
+        '<button onclick="capEdit('+i+')" title="Editar">'+ico("pencil",15)+'</button>'+
+        '<button onclick="capRemove('+i+')" title="Quitar">'+ico("trash",15)+'</button>'+
+      '</div></div>';
+  }).join("");
+
+  var total=items.reduce(function(s,m){ return s+(m.kind==="transfer"?0:(m.amount||0)); },0);
+  var dudosos=items.filter(function(m){ return capDudas(m).length; }).length;
+
+  return '<div class="capwrap">'+
+    '<div class="caphead">'+
+      '<button class="capdate" onclick="capPickDate(event)">'+
+        '<div><div class="cd1">Capturando</div><div class="cd2">'+esc(capDateLabel())+'</div></div>'+
+        '<span class="cdic">'+ico("cal",20)+'</span>'+
+      '</button>'+
+      '<input type="date" id="capDateInput" class="hide" onchange="capSetDate(this.value)">'+
+      '<div class="capquick">'+
+        '<button onclick="capShiftDate(-1)">‹ día anterior</button>'+
+        '<button onclick="capSetDate(E.todayISO())">hoy</button>'+
+        '<button onclick="capShiftDate(1)">día siguiente ›</button>'+
+        '<button onclick="capSetDate(E.addDays(CAP.date,-7))">‹ semana</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="capbar">'+
+      '<textarea id="capText" rows="2" placeholder="dicta o pega: «350 súper con bbva»" oninput="autoGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.metaKey){event.preventDefault();capSubmit();}"></textarea>'+
+      '<button class="capmic'+(recognizing?" rec":"")+'" id="micBig" onclick="startDictation()">'+ico(recognizing?"stop":"mic",24)+'</button>'+
+    '</div>'+
+    '<div class="caphint">El micrófono no se apaga: dicta uno tras otro y cada pausa suelta una tarjeta. Di <b>«el 15 de mayo»</b> para cambiar el día, <b>«no, eran 350»</b> para corregir, <b>«bórrala»</b> para quitar la última.</div>'+
+    (items.length
+      ? cards
+      : '<div class="capempty">Nada en la cola todavía.<br>Dicta, escribe o pega tus movimientos del <b>'+esc(capDateLabel())+'</b>.</div>')+
+    (dudosos?('<div class="capaviso">'+dudosos+' por revisar antes de guardar</div>'):'')+
+    '<div class="capfoot">'+
+      '<button class="btn ghost" onclick="endCapture()">Salir</button>'+
+      (items.length?('<button class="btn primary" onclick="capSaveAll()">'+ico("check",19)+' Guardar '+items.length+' · '+esc(money(total))+'</button>'):'')+
+    '</div>'+
+  '</div>';
+}
+function capSubmit(){
+  var el=document.getElementById("capText"); if(!el) return;
+  var txt=el.value||"";
+  var n=capInterpret(txt);
+  el.value=""; dictBuffer="";
+  render();
+  var el2=document.getElementById("capText"); if(el2) el2.focus();
+  if(n>0){ buzz(6); }
+}
+function capEdit(i){
+  var m=CAP.items[i]; if(!m) return;
+  capEditIndex=i; draftMultiIndex=null;
+  draft=Object.assign({},m); draftId=null; catOpen=false; catQ="";
+  __draftSnap=JSON.stringify(draft);
+  renderSheet(m.kind==="transfer"?"Editar transferencia":"Editar movimiento");
+}
+function capRemove(i){
+  var m=CAP.items[i]; if(!m) return;
+  CAP.items.splice(i,1); capSave(); render();
+  toast("Quitado",false,{label:"Deshacer",fn:function(){ CAP.items.splice(i,0,m); capSave(); render(); }});
+}
+function capSaveAll(){
+  var faltan=CAP.items.filter(function(m){ return m.kind!=="transfer" && !m.category; });
+  if(faltan.length){ toast(faltan.length+" sin categoría: tócalas para elegirla"); return; }
+  var n=CAP.items.length, guardados=0;
+  /* se saca de la cola CADA uno al cometerlo: si algo truena a media lista, lo
+     ya guardado no se vuelve a guardar en el reintento (antes duplicaba) */
+  try{
+    while(CAP.items.length){
+      var m=CAP.items[0];
+      var o=Object.assign({},m); delete o._conf; delete o._frase;
+      if(o.kind==="transfer") commitTransfer(o);
+      else { o.tags=tripTag(o.tags); commitTxn(o); }
+      CAP.items.shift(); guardados++; capSave();
+    }
+  }catch(e){
+    capSave(); render();
+    toast("Guardé "+guardados+" de "+n+"; los demás siguen en la cola");
+    return;
+  }
+  capSave(); render();
+  toast(n+" guardados en "+capDateLabel()+" ✔",true);
 }
 
 /* ============ SALDO ============ */
@@ -3947,6 +4808,7 @@ function sheetShell(closer,inner){
 function sheetScrolled(sh){ var h=sh.querySelector(".sheethead"); if(h) h.classList.toggle("stuck",sh.scrollTop>6); }
 function wireSheetHead(){ var sh=document.querySelector("#sheetroot .sheet"); if(sh) sheetScrolled(sh); }
 function dismissSheet(){
+  capEditIndex=null;
   var root=document.getElementById("sheetroot"), wrap=root.firstElementChild;
   if(!wrap){ root.innerHTML=""; return; }
   wrap.classList.add("closing");
@@ -4228,6 +5090,7 @@ function draftCat(c){ if(!draft) return; c=unq(c); draft.category=c; catOpen=fal
   }
   var CM=E.catsMap(); var k=CM[c]?CM[c].kind:"out"; if(k==="in")draft.type="Ingreso"; else if(k==="out")draft.type="Egreso"; draft.expenseType=etFor(c,draft.type); renderSheet(draftId?"Editar":"Registro"); }
 function closeSheet(){
+  capEditIndex=null;   /* si se cancela una edición de la cola, no puede quedar apuntando */
   /* guardia anti-cierre accidental (swipe/Escape/X): si moviste algo, confirma antes de tirar el progreso */
   if(draftDirty() && !confirm(draftId?"Editaste este movimiento. ¿Cerrar sin guardar los cambios?":"Llevas datos capturados. ¿Cerrar sin guardar este movimiento?")) return;
   __draftSnap=null;
@@ -4244,6 +5107,22 @@ function saveSheet(){
   if(obj.scope==="shared"){ obj.paidBy=(d.paidBy==="p2")?"p2":"p1"; obj.splitP1=(typeof d.splitP1==="number")?d.splitP1:defaultSplit(); }
   if(obj.kind==="txn"&&!draftId&&draftMultiIndex==null) obj.tags=tripTag(obj.tags);
   __draftSnap=null;
+  if(capEditIndex!=null){
+    /* corregir en la cola ENSEÑA al motor: si cambiaste categoría o cuenta,
+       el sobrante de la frase queda ligado a lo que elegiste (a la 2ª vez el
+       motor ya lo acierta solo). */
+    var prevCap=CAP.items[capEditIndex]||{};
+    if(obj.kind!=="transfer"){
+      if(obj.category&&obj.category!==prevCap.category) capAprenderDe(prevCap,"category",obj.category);
+      if(obj.account&&obj.account!==prevCap.account) capAprenderDe(prevCap,"account",obj.account);
+    }
+    obj._frase=prevCap._frase||"";
+    obj._conf=null;                      /* ya lo revisaste: deja de ser dudoso */
+    if(capEditIndex>=0 && capEditIndex<CAP.items.length) CAP.items[capEditIndex]=obj;
+    else CAP.items.push(obj);            /* la cola encogió mientras editabas: no se pierde */
+    capEditIndex=null; draft=null; draftId=null;
+    capSave(); dismissSheet(); render(); return;
+  }
   if(draftMultiIndex!=null){ multi[draftMultiIndex]=obj; __multiDirty=true; draftMultiIndex=null; draft=null; draftId=null; renderMulti(); return; }
   var mkRec=(obj.kind==="txn" && !draftId && d.repeat && d.repeat!=="none");
   if(obj.kind==="transfer") commitTransfer(obj,draftId); else commitTxn(obj,draftId);
@@ -4904,7 +5783,16 @@ function mergeDB(local,remote){
   var out={schemaVersion:Math.max(local.schemaVersion||1,remote.schemaVersion||1),
     settings:(virgin?Object.assign({},ls,rs):Object.assign({},rs,ls)),
     entries:{},learn:{places:Object.assign({},(remote.learn&&remote.learn.places)||{},(local.learn&&local.learn.places)||{}),
-      placeNames:Object.assign({},(remote.learn&&remote.learn.placeNames)||{},(local.learn&&local.learn.placeNames)||{})},
+      placeNames:Object.assign({},(remote.learn&&remote.learn.placeNames)||{},(local.learn&&local.learn.placeNames)||{}),
+      /* correcciones aprendidas: unión por llave; en conflicto gana la decisión
+         MÁS RECIENTE (cambiar de opinión debe viajar entre dispositivos) */
+      corr:(function(){
+        var rc=(remote.learn&&remote.learn.corr)||{}, lc=(local.learn&&local.learn.corr)||{}, o={};
+        for(var k in rc) o[k]=rc[k];
+        for(var k2 in lc){ var a=o[k2], b=lc[k2];
+          o[k2]=(a&&b&&(a.ts||0)>(b.ts||0))?a:b; }
+        return o;
+      })()},
     siriQueue:(function(){
       var done={}; (local.siriDone||[]).concat(remote.siriDone||[]).forEach(function(id){done[id]=1;});
       var seen={}, out=[];
@@ -5022,6 +5910,7 @@ function moveTabInd(){
 })();
 
 snapshotBudgets();
+capLoad();
 render();
 if(needsProfilePick()) showProfilePick();
 initSync();
