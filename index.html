@@ -64,6 +64,8 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:
 .seg.icons.drag .segpill{transition:none;}
 .fsummary{display:block;width:100%;margin-top:6px;background:none;border:1px dashed var(--line);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--dim);text-align:center;}
 .fsummary:active{transform:scale(.98);}
+/* ‹ Agosto de 2026 › en Resumen: mismo componente que Historial, más pegado al chip */
+.sechead.resnav{margin:12px 2px 2px;}
 .dash-side{display:none;}
 /* ===== escritorio ===== */
 
@@ -212,7 +214,17 @@ input:focus,textarea:focus,select:focus{outline:none;}
 .row .amt{font-family:var(--fd);font-weight:800;font-size:17px;letter-spacing:-.02em;flex:0 0 auto;}
 .row .amt.in{color:var(--green);} .row .amt.out{color:var(--text);} .row .amt.xf{color:var(--dim);}
 .row .dot{width:7px;height:7px;border-radius:50%;background:var(--acc);flex:0 0 auto;}
-.daygrp{font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin:16px 4px 8px;font-weight:700;}
+.daygrp{font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin:12px 4px 6px;font-weight:700;}
+/* Historial: el resumen de efectivo en UNA línea (antes: dos tarjetas de 86px
+   que además decían «efectivo» sobre una lista de todas las cuentas) */
+.sechead.histhead{margin:8px 2px 8px;}
+.frow.histfrow{margin-top:0;margin-bottom:2px;}
+.cashline{display:flex;align-items:baseline;gap:9px;margin:2px 2px 8px;padding:8px 12px;font-size:12.5px;color:var(--dim);
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);}
+.cashline .cl-k{font-weight:700;color:var(--text);flex:0 0 auto;}
+.cashline .cl-v{font-family:var(--fd);font-weight:800;font-size:15px;letter-spacing:-.02em;flex:0 0 auto;}
+.cashline .cl-v.in{color:var(--green);} .cashline .cl-v.out{color:var(--red);}
+.cashline .cl-n{margin-left:auto;font-size:11px;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .empty{text-align:center;color:var(--dim);padding:40px 20px;font-size:14px;line-height:1.6;}
 .empty .big{font-family:var(--fd);font-weight:800;font-size:20px;color:var(--dim);margin-bottom:8px;}
 
@@ -289,8 +301,11 @@ input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-an
 .pendban,.syncwarn{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border-radius:14px;padding:10px 13px;margin:0 0 12px;font-size:12.5px;font-weight:600;}
 .pendban{background:color-mix(in srgb,var(--gold,#e0a500) 14%,transparent);color:var(--gold,#a87b00);border:1px solid color-mix(in srgb,var(--gold,#e0a500) 30%,transparent);}
 .syncwarn{background:color-mix(in srgb,var(--red,#e5484d) 10%,transparent);color:var(--red,#c73a3f);border:1px solid color-mix(in srgb,var(--red,#e5484d) 26%,transparent);}
-.tabinit{font-family:var(--fd);font-weight:800;font-size:17px;line-height:1;color:inherit;display:block!important;}
-.tabexp{position:relative;}
+/* v6.9.2: la inicial ya no reemplaza al ícono (una pestaña sin ícono no se
+   reconoce); es una marquita en la esquina, encima del ratón. */
+.tabinit{position:absolute;top:4px;right:6px;font-family:var(--fd);font-weight:800;font-size:11px;line-height:1;
+  color:var(--acc);display:block!important;}
+.tabrat{position:relative;}
 .tabdot{position:absolute;top:7px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--gold,#e0a500);display:block!important;}
 html.noanim #app *,html.noanim #app{animation:none!important;transition:none!important;}
 .audit{margin-top:16px;padding-top:10px;border-top:1px dashed var(--line);font-size:10.5px;color:var(--dim);letter-spacing:.02em;text-align:center;}
@@ -651,7 +666,28 @@ body.reg .head{position:static;flex:0 0 auto;background:none;margin-bottom:4px;}
 /* ===== sesión de captura (v6.9) =====
    Modo "ponerme al día": fecha pegajosa arriba, mic que no se apaga, y una
    cola de tarjetitas que se guardan todas juntas al final. */
-.capwrap{padding:0 16px 140px;}
+/* v6.9.2 — la sesión se lee como un chat: fecha arriba, cola creciendo hacia
+   arriba y el campo + micrófono anclados abajo, junto al pulgar.
+   OJO con el marco: la sesión vive dentro de `body.reg`, que es una pantalla
+   FIJA sin scroll («registrar: todo visible sin scroll»). Por eso la que
+   scrollea es la COLA, no la página: #app ya es una columna de 100dvh, así que
+   .capwrap se estira dentro y .caplist se queda con lo que sobra. */
+body.capturando #app{padding-bottom:0;}
+.capwrap{padding:0 16px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.caplist{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;}
+/* `margin-top:auto` en la primera tarjeta y NO `justify-content:flex-end`: con
+   flex-end, cuando la cola pasa del alto disponible el contenido se desborda
+   HACIA ARRIBA y queda inalcanzable (además se encimaba con el chip de ayuda,
+   se vio con la fecha de dos renglones). Con el margen automático: sobra
+   espacio → la cola pega abajo; no sobra → el margen vale 0 y se scrollea. */
+.caplist>:first-child{margin-top:auto;}
+.capdock{flex:0 0 auto;position:relative;z-index:14;background:var(--bg);padding:10px 0 calc(var(--safeb) + 6px);}
+.capdock::before{content:"";position:absolute;left:0;right:0;top:-18px;height:18px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,var(--bg));}
+.caphelp{margin:2px 0 8px;}
+.caphelpchip{background:none;border:1px dashed var(--line);border-radius:999px;color:var(--dim);
+  padding:6px 13px;font-size:12px;font-weight:600;cursor:pointer;}
+.caphelpchip.on{border-style:solid;border-color:var(--acc);color:var(--acc);}
 .caphead{position:sticky;top:0;z-index:12;background:var(--bg);padding:10px 0 12px;margin:0 0 4px;}
 .capdate{display:flex;align-items:center;gap:10px;width:100%;background:var(--panel);border:1px solid var(--line);
   border-radius:18px;padding:12px 14px;cursor:pointer;text-align:left;}
@@ -686,23 +722,21 @@ body.reg .head{position:static;flex:0 0 auto;background:none;margin-bottom:4px;}
 .capitem .cix button{background:none;border:1px solid var(--line);border-radius:12px;color:var(--dim);
   width:36px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .capempty{text-align:center;color:var(--dim);font-size:14px;padding:26px 10px;line-height:1.5;}
-.capfoot{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(var(--safeb) + 12px);
-  background:linear-gradient(180deg,transparent,var(--bg) 26%);z-index:14;display:flex;gap:10px;}
+.capfoot{display:flex;gap:10px;margin-top:8px;}
 .capfoot .btn{flex:1;white-space:nowrap;}
 .capfoot .btn.primary{flex:2 1 0%;}
 .capfoot .btn.ghost{flex:1 1 0%;}
-.capaviso{position:fixed;left:0;right:0;bottom:calc(var(--safeb) + 74px);z-index:14;text-align:center;
-  font-size:12.5px;font-weight:700;color:var(--gold,#e0a500);pointer-events:none;}
+.capaviso{text-align:center;font-size:12.5px;font-weight:700;color:var(--gold,#e0a500);margin-bottom:6px;}
 body.capturando .tabbar{display:none;}
 
 /* barra de scroll estable: la tab bar ya no salta cuando el contenido cambia de alto */
 /* Áreas táctiles a 44px (guía de Apple) SIN cambiar el aspecto: el hit area
    crece con un ::before invisible. El botón de guardar medía 40x40 y las
    flechas de mes 30x30. */
-.shbtn::before,.iconbtn::before,.sechead .nav button::before,.bx::before,.broll::before{
+.shbtn::before,.iconbtn::before,.sechead .nav button::before,.bx::before,.broll::before,.capitem .cix button::before{
   content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   width:44px;height:44px;border-radius:50%;}
-.iconbtn,.sechead .nav button,.bx,.broll,.sheethead .shbtn{position:relative;}
+.iconbtn,.sechead .nav button,.bx,.broll,.sheethead .shbtn,.capitem .cix button{position:relative;}
 html{scrollbar-gutter:stable;}
 @media (min-width:900px){
   #app{max-width:560px;}
@@ -721,7 +755,7 @@ html{scrollbar-gutter:stable;}
   ::-webkit-scrollbar-track{background:transparent;}
 }
 @media (min-width:1100px){
-  body.res #app,body.saldo #app,body.hist #app,body.exp #app,body.set #app{max-width:980px;}
+  body.res #app,body.saldo #app,body.hist #app,body.exp #app,body.set #app,body.rat #app{max-width:980px;}
   .only-mob{display:none;}
   .setgrid{max-width:660px;margin:0 auto;}
   .setgrid .setpage .sblk{break-inside:avoid;}
@@ -735,6 +769,10 @@ html{scrollbar-gutter:stable;}
   body.reg .reg-side .dcard{margin-top:14px;padding:14px;}
   body.reg .reg-side .dcard:first-child{margin-top:0;}
   body.reg .reg-side .k{font-size:10.5px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px;}
+  /* la sesión de captura NO usa el grid de dos columnas de Registrar: es una
+     columna de chat (cola arriba, dock abajo) también en PC. Va después de
+     `body.reg #app` a propósito: misma especificidad, gana la última. */
+  body.capturando #app{display:flex;flex-direction:column;max-width:620px;}
   .resgrid{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;}
   .dash-side{display:block;position:sticky;top:14px;}
   .dash-side .dcard{margin-top:14px;padding:14px;}
@@ -1071,12 +1109,12 @@ function parseDate(text, baseISO, hoyISO){
   if(/(^|\s)anoche($|\s)/.test(t)) return {date:addDays(baseISO,-1), match:"anoche"};
   if(/(^|\s)antenoche($|\s)/.test(t)) return {date:addDays(baseISO,-2), match:"antenoche"};
   if(/(^|\s)ayer($|\s)/.test(t)) return {date:addDays(baseISO,-1), match:"ayer"};
-  if(/pasado manana/.test(t)) return {date:addDays(baseISO,2), match:"pasado manana"};
+  if(/pasado manana/.test(t)) return {date:addDays(hoyISO||baseISO,2), match:"pasado manana"};
   /* "manana" es ambiguo tras normAlnum: día siguiente vs parte del día.
      Con artículo ("la/esta/toda/una mañana") es hora, no fecha — y confundirlo
      mandaba la captura al FUTURO robándose de paso el monto y el lugar. */
-  if(/(^|\s)manana($|\s)/.test(t) && !/\b(?:la|una|esta|toda)\s+manana\b/.test(t)) return {date:addDays(baseISO,1), match:"manana"};
-  if(/(^|\s)hoy($|\s)/.test(t)) return {date:baseISO, match:"hoy"};
+  if(/(^|\s)manana($|\s)/.test(t) && !/\b(?:la|una|esta|toda)\s+manana\b/.test(t)) return {date:addDays(hoyISO||baseISO,1), match:"manana"};
+  if(/(^|\s)hoy($|\s)/.test(t)) return {date:(hoyISO||baseISO), match:"hoy"};
 
   /* ---- "hace N días / semanas / meses" ---- */
   m=t.match(new RegExp("hace\\s+(?:"+CANT_MUL+"\\s+)*(?:(\\d{1,3})|("+CANT_ALT+"))\\s+dias?\\b"));
@@ -2355,7 +2393,7 @@ function prof(){ return DB.settings.profile==="p2"?"p2":"p1"; }
 function otherProf(){ return prof()==="p1"?"p2":"p1"; }
 function names(){ return DB.sharedMeta.names; }
 function defaultSplit(){ var v=DB.sharedMeta.defaultSplitP1; return (typeof v==="number")?v:70; }
-function touchSharedMeta(){ DB.sharedMeta.updatedAt=Date.now(); }
+function touchSharedMeta(){ DB.sharedMeta.updatedAt=stamp(); }
 /* aliases para detectar personas al dictar (fijos + nombres + apodos) */
 function personAliases(){
   var nm=names(), ex=DB.sharedMeta.aliases||{p1:[],p2:[]};
@@ -2635,6 +2673,54 @@ function applyAccent(){
 }
 
 /* ===== helpers ===== */
+/* ============ sellos monotónicos (v6.9.1) ============
+   Todo el orden de sincronización se resolvía con Date.now() del DISPOSITIVO.
+   Con el teléfono de Karen 5 minutos atrasado, ella perdía TODA reacción
+   dentro de esos 5 minutos: revisar volvía a pendiente, rechazar no pegaba y
+   sus propias correcciones se revertían solas. Con la hora manual mal, perdía
+   todo. Ahora el sello nunca retrocede respecto a lo que ya vimos del otro:
+   es un reloj lógico (Lamport), no la hora de pared. */
+var __hiVisto=0;
+/* ---- sellos POR LLAVE ----
+   Los contenedores acumulativos (presupuestos, recurrentes, palabras, colores)
+   se fusionaban por unión, y una unión no distingue "nunca existió" de "lo
+   borré": borrar RESUCITABA. Un mapa plano de lápidas no alcanza — no puede
+   responder "¿lo borré yo DESPUÉS de que tú lo agregaste?".
+   La solución es dar a cada llave su propio sello: mapas paralelos `*Ts` donde
+   la llave está presente tanto si la pusiste como si la borraste. Gana el
+   sello mayor; si el ganador no tiene valor, es un borrado. Funciona gracias
+   al reloj lógico de arriba: con la hora de pared, un teléfono desfasado
+   impondría un borrado viejo. */
+function selloMapa(nombre){ var st=DB.settings; return st[nombre]||(st[nombre]={}); }
+function marcarLlave(nombre,k){ selloMapa(nombre)[k]=stamp(); }
+/* fusiona {valores} + {sellos} de dos lados. `vA/tA` es el lado propio. */
+function fusionPorLlave(vA,tA,vB,tB){
+  vA=vA||{}; tA=tA||{}; vB=vB||{}; tB=tB||{};
+  var val={}, ts={}, k;
+  var llaves={}; [vA,tA,vB,tB].forEach(function(m){ for(k in m) llaves[k]=1; });
+  for(k in llaves){
+    var sa=tA[k], sb=tB[k];
+    var enA=Object.prototype.hasOwnProperty.call(vA,k), enB=Object.prototype.hasOwnProperty.call(vB,k);
+    var gana;
+    if(sa==null && sb==null) gana=enA?"A":(enB?"B":null);          /* sin sellos: lo de siempre */
+    else if(sa==null) gana="B";
+    else if(sb==null) gana="A";
+    else if(sa!==sb) gana=(sa>sb)?"A":"B";
+    else {
+      /* sellos EMPATADOS (dos dispositivos en el mismo milisegundo): gana el
+         lado que SÍ tiene valor. Perder un presupuesto por un empate es peor
+         que conservarlo de más; el borrado sigue ganando cuando es más nuevo. */
+      gana = enA? "A" : (enB? "B" : "A");
+    }
+    var sMax=Math.max(sa||0,sb||0); if(sMax) ts[k]=sMax;
+    if(gana==="A" && enA) val[k]=vA[k];
+    else if(gana==="B" && enB) val[k]=vB[k];
+    /* si el ganador no tiene valor, la llave quedó borrada: no se copia */
+  }
+  return {val:val, ts:ts};
+}
+function stamp(){ var n=Date.now(); if(n<=__hiVisto) n=__hiVisto+1; __hiVisto=n; return n; }
+function verSello(t){ if(typeof t==="number"&&isFinite(t)&&t>__hiVisto) __hiVisto=t; }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function money(n){ if(DB.settings.hideAmts) return "$ ••••"; return E.formatMoney(n); }
@@ -2691,9 +2777,9 @@ function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 /* ===== estado ===== */
 var V={tab:"reg",prevTab:"reg",mode:"Gasto",amt:"",cat:null,
   account:DB.settings.lastAccount||"Cash",xferFrom:"BBVA Dr",xferTo:"Cash",
-  histMonth:E.todayISO().slice(0,7),histMode:"mes",histFrom:"",histTo:"",histScope:"all",histCat:"",histAcct:"",setPage:null,expPage:null,resScope:"personal",expScope:"pend",expFrom:"",expTo:"",showTA_N:false,showTA_T:false,showTA_S:false,impTab:"normal",
+  histMonth:E.todayISO().slice(0,7),histMode:"mes",histFrom:"",histTo:"",histScope:"all",histCat:"",histAcct:"",histMore:false,setPage:null,expPage:null,resScope:"personal",expScope:"pend",expFrom:"",expTo:"",showTA_N:false,showTA_T:false,showTA_S:false,impTab:"normal",
   resMonth:E.todayISO().slice(0,7),resKind:"Egreso",resPeriod:"mes",resDim:"cat",resFrom:"",resTo:"",resView:"bars",resCalMonth:E.todayISO().slice(0,7),
-  budScope:"personal",budPeriod:"mes",budFrom:"",budTo:"",resMore:false};
+  budScope:"personal",budPeriod:"mes",budFrom:"",budTo:"",resMore:false,capHelp:false,expBack:"set"};
 
 /* ===== iconos ===== */
 var IC={
@@ -2750,17 +2836,31 @@ function render(){
   else if(V.tab==="saldo") app.innerHTML=viewSaldo();
   else if(V.tab==="hist") app.innerHTML=viewHist();
   else if(V.tab==="res") app.innerHTML=viewResumen();
+  else if(V.tab==="rat") app.innerHTML=viewRatonesTab();
   else if(V.tab==="exp") app.innerHTML=viewExport();
   else if(V.tab==="set") app.innerHTML=viewSettings();
   renderTabs();
+  /* la cola es un chat: si creció (o encogió), se ve el final. Solo cuando
+     CAMBIA el número de tarjetas, para no arrancarte de donde estabas leyendo
+     cada vez que el sync repinta. */
+  if(V.tab==="reg"&&capOn()){ if(render._capN!==CAP.items.length){ render._capN=CAP.items.length; capScrollBottom(); } }
+  else render._capN=null;
   var changed=(V.tab!==render._last); render._last=V.tab;
   if(changed){ app.classList.remove("viewfade"); void app.offsetWidth; app.classList.add("viewfade"); if(V.tab!=="reg") window.scrollTo(0,0); }
   applyAccent();
   if(V.tab==="res") syncSegPill();
 }
-function go(tab){ if(tab===V.tab) return; if(tab==="set") V.prevTab=(V.tab==="set"?V.prevTab:V.tab); V.tab=tab; buzz(5); render(); }
+function go(tab){ if(tab===V.tab) return;
+  if(tab==="set") V.prevTab=(V.tab==="set"?V.prevTab:V.tab);
+  /* Exportar dejó de ser pestaña (v6.9.2): se llega desde Ajustes → Datos o
+     desde la tarjeta «Por exportar» de Saldo, y su flecha regresa a donde
+     estabas. Lleva su propia memoria para no pelearse con la de Ajustes. */
+  if(tab==="exp") V.expBack=(V.tab==="exp"?V.expBack:V.tab);
+  V.tab=tab; buzz(5); render(); }
 function goSync(){ if(V.tab!=="set") V.prevTab=V.tab; V.tab="set"; V.setPage="sync"; buzz(5); render(); window.scrollTo(0,0); }
-function back(){ V.tab=V.prevTab||"reg"; render(); }
+function back(){
+  if(V.tab==="exp"){ V.tab=V.expBack||"saldo"; V.expPage=null; render(); window.scrollTo(0,0); return; }
+  V.tab=V.prevTab||"reg"; render(); }
 
 function header(title,withBack){
   var left = withBack
@@ -3077,7 +3177,8 @@ function capHoy(){ return E.todayISO(); }
 function capFechaAbsoluta(match){
   var t=E.normAlnum(match||"");
   if(!t) return false;
-  if(/(ayer|antier|anteayer|anoche|antenoche|hoy|manana|hace|semana|mes pasado|mes antepasado|lunes|martes|miercoles|jueves|viernes|sabado|domingo|principios|mediados|finales|fines|ultimo)/.test(t)) return false;
+  if(/(^|\s)(hoy|manana)($|\s)/.test(t)) return true;   /* absolutas: anclan al día real */
+  if(/(ayer|antier|anteayer|anoche|antenoche|hace|semana|mes pasado|mes antepasado|lunes|martes|miercoles|jueves|viernes|sabado|domingo|principios|mediados|finales|fines|ultimo)/.test(t)) return false;
   return /\d/.test(t) || /(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)/.test(t)
       || /(primero|primer|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veinti|treinta)/.test(t);
 }
@@ -3103,7 +3204,11 @@ function capDateLabel(iso){
   iso=iso||CAP.date||E.todayISO();
   try{
     var d=E.fromISO(iso), hoy=E.todayISO();
-    var txt=d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
+    /* con el año cuando NO es el año en curso: capturando 3 meses atrás es fácil
+       acabar en diciembre del año pasado y la fecha grande no lo decía */
+    var fmt={weekday:"long",day:"numeric",month:"long"};
+    if(iso.slice(0,4)!==hoy.slice(0,4)) fmt.year="numeric";
+    var txt=d.toLocaleDateString("es-MX",fmt);
     if(iso===hoy) txt+=" · hoy";
     else if(iso===E.addDays(hoy,-1)) txt+=" · ayer";
     return txt.charAt(0).toUpperCase()+txt.slice(1);
@@ -3338,6 +3443,15 @@ function viewCapture(){
   var total=items.reduce(function(s,m){ return s+(m.kind==="transfer"?0:(m.amount||0)); },0);
   var dudosos=items.filter(function(m){ return capDudas(m).length; }).length;
 
+  /* Las instrucciones son oro la primera vez y estorbo a partir de la segunda
+     tarjeta: son 5 renglones (~140px) en una sesión de 40 minutos. En cuanto
+     entra el primer movimiento se colapsan a un chip «¿cómo se dicta?». */
+  var hint='Dicta de corrido y la fecha te sigue: <b>«el 3 de junio 350 en el súper con la bbva»</b>, luego <b>«120 en tacos»</b> cae el mismo día, y con <b>«el 4 de junio…»</b> se mueve sola. Corriges con <b>«no, eran 350»</b> y quitas con <b>«bórrala»</b>.';
+  var ayuda=items.length
+    ? ('<div class="caphelp"><button class="caphelpchip'+(V.capHelp?" on":"")+'" aria-expanded="'+(V.capHelp?"true":"false")+'" onclick="V.capHelp=!V.capHelp;render()">¿cómo se dicta?</button>'+
+       (V.capHelp?('<div class="caphint">'+hint+'</div>'):'')+'</div>')
+    : ('<div class="caphint">'+hint+'</div>');
+
   return '<div class="capwrap">'+
     '<div class="caphead">'+
       '<button class="capdate" onclick="capPickDate(event)">'+
@@ -3352,20 +3466,31 @@ function viewCapture(){
         '<button onclick="capSetDate(E.addDays(CAP.date,-7))">‹ semana</button>'+
       '</div>'+
     '</div>'+
-    '<div class="capbar">'+
-      '<textarea id="capText" rows="2" placeholder="dicta o pega: «350 súper con bbva»" oninput="autoGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.metaKey){event.preventDefault();capSubmit();}"></textarea>'+
-      '<button class="capmic'+(recognizing?" rec":"")+'" id="micBig" onclick="startDictation()">'+ico(recognizing?"stop":"mic",24)+'</button>'+
+    ayuda+
+    /* La cola crece HACIA ARRIBA, como un chat: la última tarjeta dictada queda
+       pegada al campo y al micrófono, que viven abajo, junto al pulgar. */
+    '<div class="caplist">'+
+      (items.length
+        ? cards
+        : '<div class="capempty">Nada en la cola todavía.<br>Dicta, escribe o pega tus movimientos del <b>'+esc(capDateLabel())+'</b>.</div>')+
     '</div>'+
-    '<div class="caphint">Dicta de corrido y la fecha te sigue: <b>«el 3 de junio 350 en el súper con la bbva»</b>, luego <b>«120 en tacos»</b> cae el mismo día, y con <b>«el 4 de junio…»</b> se mueve sola. Corriges con <b>«no, eran 350»</b> y quitas con <b>«bórrala»</b>.</div>'+
-    (items.length
-      ? cards
-      : '<div class="capempty">Nada en la cola todavía.<br>Dicta, escribe o pega tus movimientos del <b>'+esc(capDateLabel())+'</b>.</div>')+
-    (dudosos?('<div class="capaviso">'+dudosos+' por revisar antes de guardar</div>'):'')+
-    '<div class="capfoot">'+
-      '<button class="btn ghost" onclick="endCapture()">Salir</button>'+
-      (items.length?('<button class="btn primary" onclick="capSaveAll()">'+ico("check",19)+' Guardar '+items.length+' · '+esc(money(total))+'</button>'):'')+
+    '<div class="capdock">'+
+      (dudosos?('<div class="capaviso">'+dudosos+' por revisar antes de guardar</div>'):'')+
+      '<div class="capbar">'+
+        '<textarea id="capText" rows="2" placeholder="dicta o pega: «350 súper con bbva»" oninput="autoGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.metaKey){event.preventDefault();capSubmit();}"></textarea>'+
+        '<button class="capmic'+(recognizing?" rec":"")+'" id="micBig" onclick="startDictation()">'+ico(recognizing?"stop":"mic",24)+'</button>'+
+      '</div>'+
+      '<div class="capfoot">'+
+        '<button class="btn ghost" onclick="endCapture()">Salir</button>'+
+        (items.length?('<button class="btn primary" onclick="capSaveAll()">'+ico("check",19)+' Guardar '+items.length+' · '+esc(money(total))+'</button>'):'')+
+      '</div>'+
     '</div>'+
   '</div>';
+}
+/* tras soltar una tarjeta, la cola baja sola: lo recién dictado queda a la vista
+   pegado al campo. Quien scrollea es .caplist (body.reg es pantalla fija). */
+function capScrollBottom(){
+  try{ var l=document.querySelector(".caplist"); if(l) l.scrollTop=l.scrollHeight; }catch(e){}
 }
 function capSubmit(){
   var el=document.getElementById("capText"); if(!el) return;
@@ -3374,6 +3499,7 @@ function capSubmit(){
   el.value=""; dictBuffer="";
   render();
   var el2=document.getElementById("capText"); if(el2) el2.focus();
+  capScrollBottom();
   if(n>0){ buzz(6); }
 }
 function capEdit(i){
@@ -3620,7 +3746,7 @@ function ratMiniCard(){
     : (sb.bal>0 ? (me==="p1" ? nm.p2+" te debe" : "Le debes a "+nm.p1)
                 : (me==="p2" ? nm.p1+" te debe" : "Le debes a "+nm.p2));
   var meOwes=(sb.bal>0&&me==="p2")||(sb.bal<0&&me==="p1");
-  return '<div class="card ratmini" onclick="V.resView=\'rat\';go(\'res\')">'+
+  return '<div class="card ratmini" onclick="go(\'rat\')">'+
     '<div class="ic" style="color:var(--acc)">'+ico("mouse",20)+'</div>'+
     '<div class="mid"><div class="t">Ratones</div><div class="s">'+esc(txt)+'</div></div>'+
     '<div class="amt '+(sb.bal===0?"":(meOwes?"out":"in"))+'">'+esc(money(Math.abs(sb.bal)).replace("$",""))+'</div></div>';
@@ -3657,30 +3783,44 @@ function viewHist(){
   if(!arr.length) body='<div class="empty"><div class="big">Sin movimientos</div>No hay nada en este periodo.</div>';
   else{ var last="",ri=0; arr.forEach(function(e){ if(e.date!==last){ last=e.date; body+='<div class="daygrp">'+esc(dayLabel(e.date))+'</div>'; } body+=entryRow(e,ri++); }); }
   var head = isR
-    ? '<div class="sechead"><h3>Rango</h3><div class="nav"><button style="width:auto;padding:0 10px;font-size:12px" onclick="V.histMode=\'mes\';render()">Por mes</button></div></div>'+
+    ? '<div class="sechead histhead"><h3>Rango</h3><div class="nav"><button style="width:auto;padding:0 10px;font-size:12px" onclick="V.histMode=\'mes\';render()">Por mes</button></div></div>'+
       '<div class="rangerow" style="margin-bottom:12px"><div class="field"><div class="fl">Desde</div><input type="date" value="'+esc(V.histFrom||"")+'" oninput="V.histFrom=this.value;render()"></div>'+
       '<div class="field"><div class="fl">Hasta</div><input type="date" value="'+esc(V.histTo||"")+'" oninput="V.histTo=this.value;render()"></div></div>'
-    : '<div class="sechead"><h3><label class="monthpick" onclick="openDatePicker(event,\'histMonthIn\')">'+esc(cap(label))+ico("chevD",15)+
+    : '<div class="sechead histhead"><h3><label class="monthpick" onclick="openDatePicker(event,\'histMonthIn\')">'+esc(cap(label))+ico("chevD",15)+
         '<input type="month" id="histMonthIn" value="'+esc(V.histMonth)+'" oninput="V.histMonth=this.value;render()"></label></h3>'+
       '<div class="nav"><button style="width:auto;padding:0 10px;font-size:12px" onclick="V.histMode=\'rango\';render()">Rango</button>'+
         '<button onclick="shiftMonth(-1)">'+ico("chevL",18)+'</button><button onclick="shiftMonth(1)">'+ico("chevR",18)+'</button></div></div>';
   /* filtros por categoría / cuenta (además del rango) */
+  var hadFiltros=!!(V.histCat||V.histAcct);
   if(V.histCat)  arr=arr.filter(function(e){ return e.kind!=="transfer" && e.category===V.histCat; });
   if(V.histAcct) arr=arr.filter(function(e){ return e.account===V.histAcct || e.fromAccount===V.histAcct || e.toAccount===V.histAcct; });
   if(!arr.length && (V.histCat||V.histAcct)) body='<div class="empty"><div class="big">Sin movimientos</div>Nada con esos filtros en este periodo.</div>';
   else if(arr.length){ body=""; var last2="",ri2=0; arr.forEach(function(e){ if(e.date!==last2){ last2=e.date; body+='<div class="daygrp">'+esc(dayLabel(e.date))+'</div>'; } body+=entryRow(e,ri2++); }); }
   var catOpts='<option value="">Categoría: todas</option>'+E.catList().map(function(c){return '<option value="'+esc(c)+'"'+(V.histCat===c?" selected":"")+'>'+esc(c)+'</option>';}).join("");
   var acOpts='<option value="">Cuenta: todas</option>'+E.accounts().map(function(a){return '<option value="'+esc(a.name)+'"'+(V.histAcct===a.name?" selected":"")+'>'+esc(a.name)+'</option>';}).join("");
-  var filtRow='<div class="rangerow histfilters" style="margin-bottom:10px">'+
+  var filtRow='<div class="rangerow histfilters">'+
     '<div class="field"><select onchange="V.histCat=this.value;render()">'+catOpts+'</select></div>'+
     '<div class="field"><select onchange="V.histAcct=this.value;render()">'+acOpts+'</select></div>'+
-    ((V.histCat||V.histAcct)?'<button class="chip" style="align-self:center" onclick="V.histCat=\'\';V.histAcct=\'\';render()">✕</button>':'')+'</div>';
+    (hadFiltros?'<button class="chip" style="align-self:center" onclick="V.histCat=\'\';V.histAcct=\'\';render()">✕</button>':'')+'</div>';
   var hasShared=E.activeEntries(DB.entries).some(function(e){return e.scope==="shared";});
-  var scopeSeg=hasShared?('<div class="seg mini" style="margin-bottom:10px">'+[["all","Todo"],["personal","Personal"],["shared","Ratones"]].map(function(x){return '<button class="'+(V.histScope===x[0]?"on out":"")+'" onclick="V.histScope=\''+x[0]+'\';render()">'+x[1]+'</button>';}).join("")+'</div>'):"";
-  scopeSeg=filtRow+scopeSeg;
-  var cards='<div class="twocol"><div class="card"><div class="k">Efectivo entró</div><div class="val in">'+esc(money(t.inn))+'</div></div>'+
-    '<div class="card"><div class="k">Efectivo salió</div><div class="val out">'+esc(money(t.out))+'</div></div></div>';
-  return header()+head+ deskGrid(scopeSeg+body, cards+'<div class="dsp"></div>'+dashSideHTML(true), cards);
+  var scopeSeg=hasShared?('<div class="seg mini">'+[["all","Todo"],["personal","Personal"],["shared","Ratones"]].map(function(x){return '<button class="'+(V.histScope===x[0]?"on out":"")+'" onclick="V.histScope=\''+x[0]+'\';render()">'+x[1]+'</button>';}).join("")+'</div>'):"";
+  /* FILTROS COLAPSADOS (v6.9.2): dos selects siempre abiertos + el segmento de
+     ámbito se comían ~90px de pantalla en una vista que es 100% lista. Ahora
+     viven tras el chip de Filtros, el mismo patrón que ya usaba Resumen. */
+  var scopeLbl={all:"Todo",personal:"Personal",shared:"Ratones"}[V.histScope];
+  var fLbls=[(hasShared&&V.histScope!=="all")?scopeLbl:null, V.histCat||null, V.histAcct||null].filter(Boolean);
+  var fchip='<button class="fsummary" onclick="V.histMore=true;render()">'+esc(fLbls.length?fLbls.join(" · "):"Filtros")+'</button>';
+  var fbtnH='<button class="iconbtn fbtn'+(V.histMore?" on":"")+'" title="Filtros" onclick="V.histMore=!V.histMore;render()">'+ico("sliders",17)+'</button>';
+  var frow='<div class="frow histfrow">'+(V.histMore?('<div class="fstack">'+scopeSeg+filtRow+'</div>'):fchip)+fbtnH+'</div>';
+  /* UNA LÍNEA, Y QUE NO MIENTA: eran dos tarjetones de 86px que decían
+     «EFECTIVO SALIÓ $644» encima de una lista con movimientos de TODAS las
+     cuentas. Ahora se nombra el efectivo y se aclara qué trae la lista. */
+  var nota=V.histAcct?("filtro: "+V.histAcct):"la lista trae todo";
+  var cashLine='<div class="cashline"><span class="cl-k">Efectivo</span>'+
+    '<span class="cl-v in">+'+esc(money(t.inn))+'</span>'+
+    '<span class="cl-v out">−'+esc(money(t.out))+'</span>'+
+    '<span class="cl-n">'+esc(nota)+'</span></div>';
+  return header()+head+cashLine+ deskGrid(frow+body, dashSideHTML(true));
 }
 function shiftMonth(d){ var dt=E.fromISO(V.histMonth+"-01"); dt.setMonth(dt.getMonth()+d); V.histMonth=E.iso(dt).slice(0,7); render(); }
 function sortDesc(a,b){ return (b.date+"~"+(b.createdAt||0))<(a.date+"~"+(a.createdAt||0))?-1:1; }
@@ -3697,8 +3837,13 @@ function entryRowBase(e,click,swipe,idx){
     var sign=e.type==="Ingreso"?"+":"−", tdc=E.isTDC(e.account);
     var tg=(e.tags||"").trim()?("#"+String(e.tags).split(",").map(function(x){return x.trim();}).filter(Boolean).join(" #")):"";
     var isSh=(e.scope==="shared"), isMir=!!e.mirror;
-    var shInfo=isSh?(names()[e.paidBy==="p2"?"p2":"p1"]+" · "+E.splitLabel(e.splitP1)):"";
-    var sub=[shInfo,e.account!=="Cash"?e.account:"",e.place,e.details,tg].filter(Boolean).join(" · ")||(e.expenseType||e.type);
+    /* EL LUGAR PRIMERO (v6.9.2): el subtítulo es una sola línea con ellipsis, y
+       la metadata iba antes que el dato que de verdad identifica el gasto. Se
+       leía «Dany · 70/30 · BBVA Gold · Home Dep…» — justo se cortaba ahí.
+       Ahora: lugar · detalle · cuenta · quién pagó/división · tags, y la parte
+       de Ratones va compacta («Dany 70/30» en vez de «Dany · 70/30»). */
+    var shInfo=isSh?(names()[e.paidBy==="p2"?"p2":"p1"]+" "+E.splitLabel(e.splitP1)):"";
+    var sub=[e.place,e.details,e.account!=="Cash"?e.account:"",shInfo,tg].filter(Boolean).join(" · ")||(e.expenseType||e.type);
     var ageD=Math.floor((Date.now()-(e.createdAt||Date.now()))/864e5);
     var chip="";
     if(isSh){
@@ -3745,7 +3890,7 @@ function rswEnd(ev){ if(!__rs) return; var s=__rs; __rs=null;
 var __rsSuppress=null;
 function rowClick(fn,id){ if(__rsSuppress===id){ __rsSuppress=null; return; } if(__rsOpen){ rswCloseOpen(); return; } if(typeof window[fn]==="function") window[fn](id); }
 function rowDup(id){ var e=DB.entries[id]; if(!e) return; var nid=uid(); var copy=Object.assign({},e);
-  copy.id=nid; copy.createdAt=Date.now(); copy.updatedAt=Date.now(); copy.exported=false; copy.deleted=false; copy.date=E.todayISO();
+  copy.id=nid; copy.createdAt=Date.now(); copy.updatedAt=stamp(); copy.exported=false; copy.deleted=false; copy.date=E.todayISO();
   DB.entries[nid]=copy; __rsOpen=null; save(); render(); toast("Duplicado a hoy ✔",true); }
 /* háptica global: vibración cortita en controles (Android/Chrome; iOS web no expone API) */
 document.addEventListener("click",function(e){
@@ -3769,22 +3914,54 @@ function renderQuiet(){
   if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && document.getElementById("app") && document.getElementById("app").contains(a)) return;
   document.documentElement.classList.add("noanim"); render();
   setTimeout(function(){ document.documentElement.classList.remove("noanim"); },50); }
-function rowDel(id){ var e=DB.entries[id]; if(!e) return; e.deleted=true; e.updatedAt=Date.now(); __rsOpen=null; save(); renderQuiet();
-  toast("Borrado","",{label:"Deshacer",fn:function(){ var x=DB.entries[id]; if(x){ x.deleted=false; x.updatedAt=Date.now(); save(); renderQuiet(); toast("Restaurado ✔",true); } }}); }
+function rowDel(id){ var e=DB.entries[id]; if(!e) return; e.deleted=true; e.updatedAt=stamp(); __rsOpen=null; save(); renderQuiet();
+  toast("Borrado","",{label:"Deshacer",fn:function(){ var x=DB.entries[id]; if(x){ x.deleted=false; x.updatedAt=stamp(); save(); renderQuiet(); toast("Restaurado ✔",true); } }}); }
 
 /* ============ RESUMEN / GRÁFICAS ============ */
+/* «MES» QUIERE DECIR UNA SOLA COSA (v6.9.2).
+   Hasta v6.9 `mes` aquí eran los ÚLTIMOS 30 DÍAS rodantes, mientras que la barra
+   de presupuesto (spentThisMonth), Historial y Saldo hablaban del MES CALENDARIO.
+   Chocaban en la misma fila: «Gasolina $3,167» con «$1,037 de $2,500 · 41%»
+   justo debajo, y el chip decía «Mes» con el titular diciendo «Últimos 30 días».
+   Ahora: `mes` = mes calendario navegable (V.resMonth, mismo patrón de Historial)
+   y `30d` = la ventana rodante de siempre, con nombre propio. */
 function resRange(){
   var t=E.todayISO();
   if(V.resPeriod==="sem") return [E.addDays(t,-6), t];
+  if(V.resPeriod==="30d") return [E.addDays(t,-29), t];
   if(V.resPeriod==="ano") return [E.addDays(t,-364), t];
   if(V.resPeriod==="rango") return [V.resFrom||null, V.resTo||null];
-  return [E.addDays(t,-29), t]; // mes = últimos 30 días
+  var m=V.resMonth||curMonth();
+  return [m+"-01", m+"-31"]; /* mes calendario (mismo idioma de fechas ISO que Historial) */
+}
+function resMonthLabel(m){
+  m=m||V.resMonth||curMonth();
+  return cap(E.fromISO(m+"-01").toLocaleDateString("es-MX",{month:"long",year:"numeric"}));
 }
 function resLabel(){
   if(V.resPeriod==="sem") return "Últimos 7 días";
+  if(V.resPeriod==="30d") return "Últimos 30 días";
   if(V.resPeriod==="ano") return "Último año";
   if(V.resPeriod==="rango"){ return (V.resFrom||"…")+" → "+(V.resTo||"…"); }
-  return "Últimos 30 días";
+  return resMonthLabel();
+}
+function resShiftMonth(d){ var dt=E.fromISO((V.resMonth||curMonth())+"-01"); dt.setMonth(dt.getMonth()+d); V.resMonth=E.iso(dt).slice(0,7); render(); }
+/* navegación ‹ Agosto de 2026 › — el mismo componente que Historial */
+function resMonthNav(){
+  if(V.resPeriod!=="mes") return "";
+  return '<div class="sechead resnav"><h3><label class="monthpick" onclick="openDatePicker(event,\'resMonthIn\')">'+esc(resMonthLabel())+ico("chevD",15)+
+    '<input type="month" id="resMonthIn" value="'+esc(V.resMonth||curMonth())+'" oninput="V.resMonth=this.value;render()"></label></h3>'+
+    '<div class="nav"><button aria-label="Mes anterior" onclick="resShiftMonth(-1)">'+ico("chevL",18)+'</button>'+
+    '<button aria-label="Mes siguiente" onclick="resShiftMonth(1)">'+ico("chevR",18)+'</button></div></div>';
+}
+/* segmento de periodo compartido por Resumen y Ratones */
+function resPeriodSeg(){
+  var periods=[["sem","Semana"],["mes","Mes"],["30d","30 días"],["ano","Año"],["rango","Rango"]];
+  return '<div class="seg mini" style="margin-top:6px">'+periods.map(function(p){return '<button class="'+(V.resPeriod===p[0]?"on out":"")+'" onclick="V.resPeriod=\''+p[0]+'\';render()">'+p[1]+'</button>';}).join("")+'</div>';
+}
+function resPeriodChip(){
+  if(V.resPeriod==="mes") return fmtMonth(V.resMonth||curMonth());
+  return {sem:"Semana","30d":"30 días",ano:"Año",rango:"Rango"}[V.resPeriod]||"Mes";
 }
 function viewResumen(){
   var r=resRange(), from=r[0], to=r[1];
@@ -3798,8 +3975,7 @@ function viewResumen(){
   else rows=E.categoryTotals(ents,from,to,kind).map(function(c){return {label:c.category,total:c.total};});
   var total=rows.reduce(function(s,x){return s+x.total;},0);
 
-  var periods=[["sem","Semana"],["mes","Mes"],["ano","Año"],["rango","Rango"]];
-  var pseg='<div class="seg mini" style="margin-top:6px">'+periods.map(function(p){return '<button class="'+(V.resPeriod===p[0]?"on out":"")+'" onclick="V.resPeriod=\''+p[0]+'\';render()">'+p[1]+'</button>';}).join("")+'</div>';
+  var pseg=resPeriodSeg();
   var rangeUI = V.resPeriod==="rango"
     ? '<div class="rangerow"><div class="field"><div class="fl">Desde</div><input type="date" value="'+esc(V.resFrom)+'" oninput="V.resFrom=this.value;render()"></div><div class="field"><div class="fl">Hasta</div><input type="date" value="'+esc(V.resTo)+'" oninput="V.resTo=this.value;render()"></div></div>' : '';
   var dims=[["cat","Categoría"],["acct","Cuenta"],["et","Vital/Extra"]];
@@ -3807,33 +3983,34 @@ function viewResumen(){
   var kseg = isEt? '' : '<div class="seg mini" style="margin-top:6px"><button class="'+(V.resKind==="Egreso"?"on out":"")+'" onclick="V.resKind=\'Egreso\';render()">Gastos</button><button class="'+(V.resKind==="Ingreso"?"on in":"")+'" onclick="V.resKind=\'Ingreso\';render()">Ingresos</button></div>';
 
   var isIn=(kind==="Ingreso");
+  /* la barra de presupuesto habla del MISMO mes que el titular y el chip */
   var showBud=(V.resDim==="cat" && kind==="Egreso" && V.resPeriod==="mes" && (V.resScope==="personal"||V.resScope==="shared"));
-  var budScope=V.resScope;
+  var budScope=V.resScope, budMonth=V.resMonth||curMonth();
   var bars = rows.length? rows.map(function(x,i){
     var pct=total>0?Math.round(x.total/total*100):0;
     var dl=Math.min(i*35,280);
     return '<div class="bar'+(isIn?" in":"")+'" style="animation-delay:'+dl+'ms"><div class="lab"><span class="c">'+esc(x.label)+'</span><span class="v">'+esc(money(x.total))+'</span></div>'+
       '<div class="track"><div class="fill" style="width:'+Math.max(pct,2)+'%;animation-delay:'+dl+'ms"></div></div>'+
-      (showBud?budgetBarHTML(budScope,x.label,true):"")+'</div>';
+      (showBud?budgetBarHTML(budScope,x.label,true,budMonth):"")+'</div>';
   }).join("") : '<div class="empty"><div class="big">Sin datos</div>No hay movimientos en este periodo.</div>';
-  if(showBud){ /* presupuestos sin gasto este mes: también se muestran (0 de $X) */
+  if(showBud){ /* presupuestos sin gasto ese mes: también se muestran (0 de $X) */
     var shown={}; rows.forEach(function(x){shown[x.label]=1;});
-    Object.keys(budgetMap(budScope)).sort().forEach(function(c){
+    Object.keys(budgetForMonth(budScope,budMonth)).sort().forEach(function(c){
       if(shown[c]) return;
-      bars+='<div class="bar"><div class="lab"><span class="c">'+esc(c)+'</span><span class="v">'+esc(money(0))+'</span></div>'+budgetBarHTML(budScope,c,true)+'</div>';
+      bars+='<div class="bar"><div class="lab"><span class="c">'+esc(c)+'</span><span class="v">'+esc(money(0))+'</span></div>'+budgetBarHTML(budScope,c,true,budMonth)+'</div>';
     });
   }
 
   var hasShared=E.activeEntries(DB.entries).some(function(e){return e.scope==="shared";});
+  /* Ratones salió del segmento: ahora es pestaña propia en la barra inferior */
   var views=[["bars","Barras","bars"],["dona","Dona","donut"],["line","Tendencia","line"],["cal","Calendario","cal"],["pres","Presupuestos","target"]];
-  if(hasShared) views.push(["rat","Ratones","mouse"]);
   var isChart=(V.resView==="bars"||V.resView==="dona"||V.resView==="line"||V.resView==="cal");
   var vseg='<div class="seg mini icons" id="vseg" ontouchstart="vsegDown(event)" onmousedown="vsegDown(event)">'+views.map(function(x,i){return '<button class="'+(V.resView===x[0]?"on out":"")+'" data-i="'+i+'" data-v="'+x[0]+'" title="'+x[1]+'" aria-label="'+x[1]+'" onclick="V.resView=\''+x[0]+'\';render()">'+ico(x[2],17)+'</button>';}).join("")+
       '<span class="segpill" id="segpill"></span></div>';
   var fbtnH='<button class="iconbtn fbtn'+(V.resMore?" on":"")+'" title="Filtros" onclick="V.resMore=!V.resMore;render()">'+ico("sliders",17)+'</button>';
   var sseg=hasShared?('<div class="seg mini" style="margin-top:6px">'+[["personal","Personal"],["shared","Ratones"],["all","Todo"]].map(function(x){return '<button class="'+(V.resScope===x[0]?"on out":"")+'" onclick="V.resScope=\''+x[0]+'\';render()">'+x[1]+'</button>';}).join("")+'</div>'):"";
   var scopeLbl={personal:"Personal",shared:"Ratones",all:"Todo"}[V.resScope];
-  var perLbl={sem:"Semana",mes:"Mes",ano:"Año",rango:"Rango"}[V.resPeriod];
+  var perLbl=resPeriodChip();
   var dimLbl={cat:"Categoría",acct:"Cuenta",et:"Vital/Extra"}[V.resDim];
 
   if(V.resView==="rat") return header("Resumen")+_pb+resWrap(vseg+'<div class="dsp"></div>'+viewRatones());
@@ -3853,7 +4030,7 @@ function viewResumen(){
   var fchip='<button class="fsummary" onclick="V.resMore=true;render()">'+esc([hasShared?scopeLbl:null,perLbl,(isLine||isEt)?null:dimLbl,isEt?null:(V.resKind==="Egreso"?"Gastos":"Ingresos")].filter(Boolean).join(" · "))+'</button>';
   var frow='<div class="frow">'+(V.resMore?('<div class="fstack">'+filtros+'</div>'):fchip)+fbtnH+'</div>';
   return header("Resumen")+ resWrap(
-    vseg+ frow+
+    vseg+ frow+ resMonthNav()+
     '<div class="card" style="text-align:center;padding:12px;margin-top:10px"><div class="k" style="font-size:11px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px">'+(isEt?"Total gastado":(isIn?"Total ingresos":"Total gastado"))+' · '+esc(resLabel())+'</div><div style="font-family:var(--fd);font-size:32px;letter-spacing:.02em;'+(isIn?"color:var(--green)":"")+'">'+esc(money(total))+'</div></div>'+
     chart+
     weekCompareCard());
@@ -3965,6 +4142,10 @@ function donutView(rows,total,isIn){
 function trendView(from,to,kind){
   var t=E.todayISO();
   if(!from) from=E.addDays(t,-29); if(!to) to=t;
+  /* el mes calendario en curso llega al 31; la línea se corta HOY para no
+     dibujar tres semanas planas de futuro (v6.9.2) */
+  if(to>t) to=t;
+  if(from>t) from=t;
   var days=[],d=from,guard=0;
   while(d<=to&&guard<370){ days.push(d); d=E.addDays(d,1); guard++; }
   if(days.length<2) return '<div class="empty"><div class="big">Rango muy corto</div>Elige al menos dos días.</div>';
@@ -4033,6 +4214,13 @@ function openDaySheet(iso){
 function daySheetGo(id){ openEdit(id); }
 
 /* ============ RATONES (balance de pareja) ============ */
+/* Ratones como PESTAÑA (v6.9.2). El contenido es exactamente el mismo que
+   servía el 6º ícono del segmento de Resumen: se reusa tal cual. La rama
+   `V.resView==="rat"` sigue viva porque hay atajos y pruebas que entran por
+   ahí; el segmento ya no la ofrece para no tener la misma vista dos veces. */
+function viewRatonesTab(){
+  return header("Ratones")+pendingBannerHTML()+syncWarnHTML()+resWrap(viewRatones());
+}
 function viewRatones(){
   var nm=names(), sb=E.sharedBalance(DB.entries);
   var abs=Math.abs(sb.bal);
@@ -4061,8 +4249,7 @@ function viewRatones(){
   }
   var grid='<div class="twocol">'+pcard("p1")+pcard("p2")+'</div>';
   var r=resRange(), from=r[0], to=r[1];
-  var periods=[["sem","Semana"],["mes","Mes"],["ano","Año"],["rango","Rango"]];
-  var pseg='<div class="seg mini" style="margin-top:6px">'+periods.map(function(p){return '<button class="'+(V.resPeriod===p[0]?"on out":"")+'" onclick="V.resPeriod=\''+p[0]+'\';render()">'+p[1]+'</button>';}).join("")+'</div>';
+  var pseg=resPeriodSeg();
   var rangeUI = V.resPeriod==="rango"
     ? '<div class="rangerow"><div class="field"><div class="fl">Desde</div><input type="date" value="'+esc(V.resFrom)+'" oninput="V.resFrom=this.value;render()"></div><div class="field"><div class="fl">Hasta</div><input type="date" value="'+esc(V.resTo)+'" oninput="V.resTo=this.value;render()"></div></div>' : '';
   var rows=E.sharedCatTotals(DB.entries,from,to);
@@ -4075,7 +4262,7 @@ function viewRatones(){
   var recent=E.activeEntries(DB.entries).filter(function(e){return e.scope==="shared";}).sort(sortDesc).slice(0,8);
   var list=recent.length?('<div class="sechead"><h3>Últimos Ratones</h3></div>'+recent.map(function(e,i){return entryRow(e,i);}).join("")):"";
   return balCard+budCard+grid+
-    '<div class="sechead" style="margin-top:14px"><h3>Gasto conjunto · '+esc(resLabel())+'</h3></div>'+pseg+rangeUI+
+    '<div class="sechead" style="margin-top:14px"><h3>Gasto conjunto · '+esc(resLabel())+'</h3></div>'+pseg+rangeUI+resMonthNav()+
     '<div class="card" style="text-align:center;padding:12px;margin-top:10px"><div class="k" style="font-size:11px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px">Total conjunto (sin cortes/efectivo)</div><div style="font-family:var(--fd);font-size:32px;letter-spacing:.02em">'+esc(money(total))+'</div></div>'+
     bars+list;
 }
@@ -4165,15 +4352,17 @@ function viewExport(){
     return '<div class="mrow" onclick="openExpPage(\''+p[0]+'\')"><div class="mic2" style="background:'+p[3]+'">'+ico(p[4],17)+'</div>'+
       '<div class="mtt"><div class="t">'+esc(p[1])+'</div><div class="s">'+esc(p[2])+'</div></div><div class="chev">'+ico("chevR",17)+'</div></div>';
   }).join("")+
-    '<div class="mrow" onclick="go(\'set\')"><div class="mic2" style="background:#64748b">'+ico("gear",17)+'</div>'+
-      '<div class="mtt"><div class="t">Ajustes</div><div class="s">Cuentas, categorías, Ratones, sync…</div></div><div class="chev">'+ico("chevR",17)+'</div></div>'+
+  /* la fila «Ajustes» se fue: duplicaba el engrane del header y, ahora que a
+     Exportar se llega DESDE Ajustes, era un círculo */
   '</div></div>';
   var bodyX=pagesX.map(function(p){
     return '<div class="setpage"'+(activeX===p[0]?'':' hidden')+'>'+
       '<div class="setback" onclick="closeExpPage()">'+ico("chevL",17)+' Exportar</div>'+p[5]+'</div>';
   }).join("");
-  return header("Exportar")+menuX+bodyX;
+  return header("Exportar",true)+menuX+bodyX;
 }
+/* entrada directa desde Ajustes → Datos: abre la página que se pidió */
+function openExport(page){ V.expPage=page||null; go("exp"); if(V.tab==="exp"){ render(); window.scrollTo(0,0); } }
 function openExpPage(id){ V.expPage=id; render(); window.scrollTo(0,0); }
 function closeExpPage(){ V.expPage=null; render(); }
 
@@ -4199,7 +4388,7 @@ function fb(text,cb){
     if(okc){ cb&&cb(); return; } }catch(e){}
   toast("Usa «Ver texto» y copia manual");
 }
-function markExported(){ var arr=scopeEntries().filter(function(e){return !e.exported&&exportMine(e);}); if(!arr.length){ toast("No hay pendientes"); return; } arr.forEach(function(e){ e.exported=true; e.updatedAt=Date.now(); }); save(); render(); toast(arr.length+" marcados",true); }
+function markExported(){ var arr=scopeEntries().filter(function(e){return !e.exported&&exportMine(e);}); if(!arr.length){ toast("No hay pendientes"); return; } arr.forEach(function(e){ e.exported=true; e.updatedAt=stamp(); }); save(); render(); toast(arr.length+" marcados",true); }
 function saveWebhook(){
   var el=document.getElementById("whUrl"); DB.settings.webhookUrl=el?el.value.trim():"";
   var el2=document.getElementById("whUrlS"); if(el2){ var v=el2.value.trim(); if(v!==(DB.sharedMeta.webhookUrl||"")){ DB.sharedMeta.webhookUrl=v; touchSharedMeta(); } }
@@ -4230,7 +4419,7 @@ function sendWebhook(){
     jobs.push(fetch(urlS,{method:"POST",mode:"no-cors",body:JSON.stringify({ratones:shRows,colsRatones:E.colsShared(names())})}));
   }
   setWh("Enviando "+pend.length+"…");
-  Promise.all(jobs).then(function(){ pend.forEach(function(e){ e.exported=true; e.updatedAt=Date.now(); }); save(); render(); setWh("Enviados "+pend.length+" ✔ (revisa tus hojas)"); })
+  Promise.all(jobs).then(function(){ pend.forEach(function(e){ e.exported=true; e.updatedAt=stamp(); }); save(); render(); setWh("Enviados "+pend.length+" ✔ (revisa tus hojas)"); })
     .catch(function(){ setWh("Sin conexión o Google no respondió. Usa Copiar."); });
 }
 function setWh(m){ var el=document.getElementById("whMsg"); if(el) el.textContent=m; }
@@ -4352,6 +4541,10 @@ function snapshotBudgets(){
 function setBudget(scope,cat,val){
   var m=budgetMap(scope); var v=Math.round((parseFloat(String(val).replace(/[^0-9.]/g,""))||0)*100)/100;
   if(v>0) m[cat]=v; else delete m[cat];
+  /* poner y quitar sellan IGUAL: el sello sobrevive al borrado y por eso el
+     borrado ya no resucita al fusionar con un dispositivo que aún lo tenía */
+  if(scope==="shared") (DB.sharedMeta.budgetsTs||(DB.sharedMeta.budgetsTs={}))[cat]=stamp();
+  else marcarLlave("budgetsTs",cat);
   budgetHist(scope)[curMonth()]=Object.assign({},m);
   if(scope==="shared") touchSharedMeta();
   save();
@@ -4435,10 +4628,15 @@ function suggestBudget(scope,cat){
   var avg=vals.reduce(function(a,b){return a+b;},0)/vals.length;
   return Math.ceil(avg/50)*50;
 }
-function budgetBarHTML(scope,cat,compact){
-  var base=budgetMap(scope)[cat]; if(!base) return "";
-  var carry=rollCarry(scope,cat), b=Math.max(base+carry,0.01);
-  var sp=spentThisMonth(scope,cat), pct=Math.min(Math.round(sp/b*100),100), over=sp>b;
+/* v6.9.2: `month` opcional. Sin él se comporta igual que siempre (mes en curso);
+   con él, la barra habla del mes que estás viendo en Resumen — antes decía
+   siempre "este mes" debajo de un total de otro periodo. El arrastre (rollover)
+   solo aplica al mes vivo: en un mes pasado el arrastre de hoy no existía. */
+function budgetBarHTML(scope,cat,compact,month){
+  month=month||curMonth();
+  var base=budgetForMonth(scope,month)[cat]; if(!base) return "";
+  var carry=(month===curMonth())?rollCarry(scope,cat):0, b=Math.max(base+carry,0.01);
+  var sp=spentInMonth(scope,cat,month), pct=Math.min(Math.round(sp/b*100),100), over=sp>b;
   var cls=over?"over":(sp/b>=0.8?"warn":"ok");
   var carryTxt=carry?(' · arrastre '+(carry>0?'+':'−')+esc(money(Math.abs(carry)))):'';
   return '<div class="bud '+cls+(compact?" mini":"")+'"><div class="btrack"><div class="bfill" style="width:'+Math.max(pct,2)+'%"></div></div>'+
@@ -4533,22 +4731,26 @@ function viewSettings(){
     ["recordatorio","Recordatorio","#f97316","cal", reminderSetBlock()],
     ["efectivo","Efectivo (saldo inicial)","#22c55e","saldo", cashSetBlock()],
     ["seguridad","Seguridad","#334155","lock", lockBlock()],
-    ["respaldo","Respaldo de datos","#a855f7","down", backupSetBlock()]
+    ["respaldo","Respaldo de datos","#a855f7","down", backupSetBlock()],
+    /* Exportar/Importar dejó la barra inferior (era 1 de 5 ranuras diarias para
+       una acción mensual) y aterrizó aquí, en Datos. La 5ª entrada es su
+       onclick propio: no abre una página de Ajustes, abre la vista Exportar. */
+    ["exportar","Exportar e importar","#7c6cf0","copy", null, "openExport()"]
   ];
   var groups=[["General",["general","efectivo","seguridad"]],
               ["Registro",["viaje","cuentas","recurrentes","categorias","diccionario"]],
               ["Conexión",["ratones","sync","siri","recordatorio"]],
-              ["Datos",["respaldo"]]];
+              ["Datos",["exportar","respaldo"]]];
   var byId={}; pages.forEach(function(p){ byId[p[0]]=p; });
-  var active=V.setPage&&byId[V.setPage]?V.setPage:null;
+  var active=V.setPage&&byId[V.setPage]&&byId[V.setPage][4]?V.setPage:null;
   var menu='<div'+(active?' hidden':'')+'>'+groups.map(function(g){
     return '<div class="mgrouplbl">'+g[0]+'</div><div class="setmenu">'+g[1].map(function(id){
       var p=byId[id];
-      return '<div class="mrow" onclick="openSetPage(\''+id+'\')"><div class="mic2" style="background:'+p[2]+'">'+ico(p[3],17)+'</div>'+
+      return '<div class="mrow" onclick="'+(p[5]||("openSetPage('"+id+"')"))+'"><div class="mic2" style="background:'+p[2]+'">'+ico(p[3],17)+'</div>'+
         '<div class="mtt"><div class="t">'+esc(p[1])+'</div></div><div class="chev">'+ico("chevR",17)+'</div></div>';
     }).join("")+'</div>';
   }).join("")+'</div>';
-  var pagesHTML=pages.map(function(p){
+  var pagesHTML=pages.filter(function(p){ return !!p[4]; }).map(function(p){
     return '<div class="setpage"'+(active===p[0]?'':' hidden')+'>'+
       '<div class="setback" onclick="closeSetPage()">'+ico("chevL",17)+' Ajustes</div>'+
       '<div class="sechead" style="margin-top:0"><h3>'+esc(p[1])+'</h3></div>'+p[4]+'</div>';
@@ -4579,8 +4781,8 @@ function customRulesBlock(){
     '<div class="field"><select id="crCat">'+opts+'</select></div>'+
     '<button class="btn ghost mini" onclick="addRule()">Agregar palabra</button></div>';
 }
-function addRule(){ var kw=((document.getElementById("crKw")||{}).value||"").trim().toLowerCase(); var cat=(document.getElementById("crCat")||{}).value; if(!kw){toast("Escribe la palabra");return;} DB.settings.customRules.push([kw,cat]); save(); render(); toast("Palabra agregada",true); }
-function rmRule(i){ DB.settings.customRules.splice(i,1); save(); render(); }
+function addRule(){ var kw=((document.getElementById("crKw")||{}).value||"").trim().toLowerCase(); var cat=(document.getElementById("crCat")||{}).value; if(!kw){toast("Escribe la palabra");return;} DB.settings.customRules.push([kw,cat]); marcarLlave("customRulesTs",kw); marcarLlave("customRulesTs",kw); save(); render(); toast("Palabra agregada",true); }
+function rmRule(i){ var __r=DB.settings.customRules[i]; if(__r&&__r[0]) marcarLlave("customRulesTs",String(__r[0]).toLowerCase()); DB.settings.customRules.splice(i,1); save(); render(); }
 function catETBlock(){
   var CM=E.catsMap(); var rows=E.catList().filter(function(c){return CM[c]&&CM[c].kind==="out";}).map(function(c){
     var cur=etFor(c,"Egreso");
@@ -4625,7 +4827,7 @@ function archiveAcct(i){ var a=DB.settings.accounts[i]; if(!a) return;
   applyConfig(); save(); render(); toast("Archivada — histórico intacto",true);
 }
 function unarchiveAcct(i){ var a=DB.settings.accounts[i]; if(!a) return; a.archived=false; applyConfig(); save(); render(); toast("Restaurada",true); }
-function setAcctColor(i,hex){ var a=DB.settings.accounts[i]; if(!a) return; DB.settings.accountColors[a.name]=hex; save(); render(); toast("Color actualizado",true); }
+function setAcctColor(i,hex){ var a=DB.settings.accounts[i]; if(!a) return; DB.settings.accountColors[a.name]=hex; marcarLlave("accountColorsTs",a.name); save(); render(); toast("Color actualizado",true); }
 function accountUsed(name){ return E.activeEntries(DB.entries).some(function(e){ return e.account===name||e.fromAccount===name||e.toAccount===name; }); }
 function migrateAccountName(oldN,newN){
   Object.keys(DB.entries).forEach(function(id){ var e=DB.entries[id];
@@ -4704,7 +4906,7 @@ function mergeCats(){
   if(!confirm("¿Mover TODO de «"+from+"» a «"+to+"»? Esto no se puede deshacer.")) return;
   var n=0;
   Object.keys(DB.entries).forEach(function(id){ var e=DB.entries[id];
-    if(e&&e.category===from&&e.scope!=="shared"&&!e.mirror){ e.category=to; e.updatedAt=Date.now(); n++; } });
+    if(e&&e.category===from&&e.scope!=="shared"&&!e.mirror){ e.category=to; e.updatedAt=stamp(); n++; } });
   /* presupuesto: se suma al destino */
   var bm=budgetMap("personal");
   if(bm[from]!=null){ bm[to]=(bm[to]||0)+bm[from]; delete bm[from]; }
@@ -4829,7 +5031,7 @@ function importDanyPack(){
      para ganarle a las genéricas ("uber", "coche", "consulta") ya presentes */
   var front=[];
   DANY_PACK2.rules.forEach(function(r){ if(!have[r[0]]){ have[r[0]]=1; front.push([r[0],r[1]]); nr++; } });
-  DANY_PACK.rules.forEach(function(r){ if(!have[r[0]]){ have[r[0]]=1; DB.settings.customRules.push([r[0],r[1]]); nr++; } });
+  DANY_PACK.rules.forEach(function(r){ if(!have[r[0]]){ have[r[0]]=1; DB.settings.customRules.push([r[0],r[1]]); marcarLlave("customRulesTs",String(r[0]).toLowerCase()); nr++; } });
   DB.settings.customRules=front.concat(DB.settings.customRules);
   applyConfig(); save(); render();
   toast("Listo: "+nc+" categorías y "+nr+" palabras nuevas ✔",true);
@@ -5253,7 +5455,7 @@ function saveSheet(){
 function duplicateEntry(){ if(!draft) return; if(!draftId){ toast("Guarda primero"); return; }
   draft=Object.assign({},draft); draftId=null; draft.date=E.todayISO();
   renderSheet("Registro"); toast("Copia con fecha de HOY — cámbiala si era otra",true); }
-function deleteEntry(){ if(!draftId) return; if(!confirm("¿Borrar este registro?")) return; var e=DB.entries[draftId]; if(e){ e.deleted=true; e.updatedAt=Date.now(); } save(); closeSheet(); render(); toast("Borrado"); }
+function deleteEntry(){ if(!draftId) return; if(!confirm("¿Borrar este registro?")) return; var e=DB.entries[draftId]; if(e){ e.deleted=true; e.updatedAt=stamp(); } save(); closeSheet(); render(); toast("Borrado"); }
 
 /* ---- split de un pago en varias líneas ---- */
 var splitS=null;
@@ -5393,11 +5595,18 @@ function ensureMirror(ent){
 function commitTxn(data,id){ commitGeneric(Object.assign({kind:"txn"},data),id,data.place,data.category); }
 function commitTransfer(data,id){ commitGeneric(Object.assign({kind:"transfer"},data),id,null,null); }
 function commitGeneric(data,id,place,category){
-  var now=Date.now(), target;
+  var now=stamp(), target;
   var prevCreatedBy=(id&&DB.entries[id])?DB.entries[id].createdBy:null;
+  /* ¿venía siendo conjunto y lo pasas a personal? Hay que dejar constancia en
+     el blob compartido: la AUSENCIA no gana una unión, así que sin esto el
+     teléfono del otro lo volvía a meter y el balance de pareja quedaba
+     mintiendo de forma permanente, con ping-pong infinito entre los dos. */
+  var __eraShared = !!(id && DB.entries[id] && DB.entries[id].scope==="shared");
   if(id&&DB.entries[id]){ var e=DB.entries[id]; for(var k in e){ if(k!=="id"&&k!=="createdAt") delete e[k]; } Object.assign(e,data); e.id=id; e.updatedAt=now; e.exported=false; e.deleted=false; target=e; }
   else { var nid=uid(); DB.entries[nid]=Object.assign({id:nid,createdAt:now,updatedAt:now,exported:false,deleted:false},data); target=DB.entries[nid]; }
   if(id!=null) target.updatedBy=prof(); else target.createdBy=target.createdBy||prof();
+  if(__eraShared && target.scope!=="shared") sharedLeft()[target.id]=stamp();
+  else if(target.scope==="shared") delete sharedLeft()[target.id];   /* volvió a ser conjunto */
   window.__lastCommitId=target.id;
   if(target.kind!=="transfer" && !target.mirror){
     if(target.scope==="shared"){
@@ -5426,7 +5635,7 @@ function commitGeneric(data,id,place,category){
 function undoLastSave(id){
   var e=DB.entries[id]; if(!e) return;
   if(e.scope==="shared"&&!e.mirror) doReject(id);          /* borra el par completo */
-  else { e.deleted=true; e.updatedAt=Date.now(); save(); }
+  else { e.deleted=true; e.updatedAt=stamp(); save(); }
   renderQuiet(); toast("Deshecho",false);
 }
 /* ---- notificaciones / cola de revisión ---- */
@@ -5484,20 +5693,20 @@ function doReview(id){ var e=DB.entries[id]; if(!e||e.deleted) return null;
   if(e.createdBy===prof()){ toast("Este lo revisa "+names()[otherProf()]+" — tú lo creaste"); return null; }
   var m=findMirrorFor(id);
   var snap={e:{review:e.review}, m:m?{accept:m.accept,category:m.category}:null, mid:m?m.id:null};
-  e.review="reviewed"; e.updatedAt=Date.now();
-  if(m && m.personalFor===prof()){ m.accept="accepted"; if(!DB.settings.cats[m.category]) m.category=incomeCatIn(DB.settings.cats); m.updatedAt=Date.now(); }
+  e.review="reviewed"; e.updatedAt=stamp();
+  if(m && m.personalFor===prof()){ m.accept="accepted"; if(!DB.settings.cats[m.category]) m.category=incomeCatIn(DB.settings.cats); m.updatedAt=stamp(); }
   save(); return snap; }
 function undoReview(id,snap){ var e=DB.entries[id]; if(!e||!snap) return;
-  e.review=snap.e.review; e.updatedAt=Date.now();
-  if(snap.mid&&DB.entries[snap.mid]){ var m=DB.entries[snap.mid]; m.accept=snap.m.accept; m.category=snap.m.category; m.updatedAt=Date.now(); }
+  e.review=snap.e.review; e.updatedAt=stamp();
+  if(snap.mid&&DB.entries[snap.mid]){ var m=DB.entries[snap.mid]; m.accept=snap.m.accept; m.category=snap.m.category; m.updatedAt=stamp(); }
   save(); render(); }
 function doReject(id){ var e=DB.entries[id]; if(!e) return null; var m=findMirrorFor(id);
-  e.deleted=true; e.updatedAt=Date.now();
-  if(m){ m.deleted=true; m.updatedAt=Date.now(); }
+  e.deleted=true; e.updatedAt=stamp();
+  if(m){ m.deleted=true; m.updatedAt=stamp(); }
   save(); return {mid:m?m.id:null}; }
 function undoReject(id,snap){ var e=DB.entries[id]; if(!e) return;
-  e.deleted=false; e.updatedAt=Date.now();
-  if(snap&&snap.mid&&DB.entries[snap.mid]){ var m=DB.entries[snap.mid]; m.deleted=false; m.updatedAt=Date.now(); }
+  e.deleted=false; e.updatedAt=stamp();
+  if(snap&&snap.mid&&DB.entries[snap.mid]){ var m=DB.entries[snap.mid]; m.deleted=false; m.updatedAt=stamp(); }
   save(); render(); }
 function reviewFromNotif(id){ var s=doReview(id); render(); openNotifs();
   toast("Revisado ✔",true,{label:"Deshacer",fn:function(){ undoReview(id,s); openNotifs(); }}); }
@@ -5507,8 +5716,21 @@ function reviewEntry(id){ var s=doReview(id); render();
   toast("Revisado ✔",true,{label:"Deshacer",fn:function(){ undoReview(id,s); }}); }
 function rejectEntry(id){ if(!confirm("¿Rechazar? Se quitará para ambos.")) return; var s=doReject(id); render();
   toast("Se quitó para ambos",false,{label:"Deshacer",fn:function(){ undoReject(id,s); }}); }
-function backup(){ var blob=new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="cashy-respaldo-"+E.todayISO()+".json"; a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);},1000); }
-function importBackup(ev){ var f=ev.target.files&&ev.target.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ try{ var d=JSON.parse(r.result); if(!d||!d.entries){ alert("No es un respaldo válido de Cashy."); return; } DB=migrate(mergeDB(DB,d)); restoreFromBackup(d); applyConfig(); save(); render(); toast("Importado",true); }catch(e){ alert("No se pudo leer el archivo."); } }; r.readAsText(f); }
+/* El respaldo incluye la cola de captura APARTE (no fusionada): una sesión de
+   40 minutos era 40 minutos sin red — si iOS purgaba a media captura, la cola
+   no se recuperaba ni de la nube ni de un respaldo. */
+function backup(){ var payload=Object.assign({},DB,{__captura:(function(){ try{ return JSON.parse(localStorage.getItem(CAP_KEY)||"null"); }catch(e){ return null; } })()});
+  var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="cashy-respaldo-"+E.todayISO()+".json"; a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);},1000); }
+function importBackup(ev){ var f=ev.target.files&&ev.target.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ try{ var d=JSON.parse(r.result); if(!d||!d.entries){ alert("No es un respaldo válido de Cashy."); return; } DB=migrate(mergeDB(DB,d)); restoreFromBackup(d); applyConfig(); save();
+        /* la cola de captura del respaldo no se fusiona sola: se ofrece, porque
+           puede ser una sesión de 40 minutos que iOS se llevó */
+        var cq=d.__captura;
+        if(cq&&Array.isArray(cq.items)&&cq.items.length&&!CAP.items.length&&
+           confirm("El respaldo trae "+cq.items.length+" movimiento(s) sin guardar de una sesión de captura. ¿Recuperarlos?")){
+          CAP={on:true,date:cq.date||E.todayISO(),items:cq.items.filter(function(x){return x&&typeof x==="object"&&typeof x.amount==="number";})};
+          capSave();
+        }
+        render(); toast("Importado",true); }catch(e){ alert("No se pudo leer el archivo."); } }; r.readAsText(f); }
 /* un respaldo importado A MANO siempre aporta lo suyo por unión (prioridad a lo
    actual): recuperar presupuestos/recurrentes/palabras/colores de un JSON viejo
    funciona de verdad, sin pisar lo que ya tienes hoy */
@@ -5574,7 +5796,8 @@ function advanceISO(iso,freq){
 }
 function freqLabel(f){ return f==="w"?"Semanal":f==="q"?"Cada 14 días":"Mensual"; }
 function addRecurring(obj,freq){
-  DB.settings.recurring.push({id:uid(),freq:freq,active:true,
+  var __rid=uid(); marcarLlave("recurringTs",__rid);
+  DB.settings.recurring.push({id:__rid,freq:freq,active:true,
     next:advanceISO(obj.date,freq),
     template:{type:obj.type,category:obj.category,account:obj.account,amount:obj.amount,
       place:obj.place||"",details:obj.details||"",tags:obj.tags||"",expenseType:obj.expenseType||"",msi:obj.msi||1}});
@@ -5604,7 +5827,7 @@ function recurringBlock(){
   return '<div class="sblk"><h3>Recurrentes</h3>'+rows+'</div>';
 }
 function toggleRec(i){ var r=DB.settings.recurring[i]; if(!r) return; r.active=!r.active; save(); render(); }
-function rmRec(i){ if(!confirm("¿Quitar este recurrente? (los registros ya creados se quedan)")) return; DB.settings.recurring.splice(i,1); save(); render(); }
+function rmRec(i){ if(!confirm("¿Quitar este recurrente? (los registros ya creados se quedan)")) return; var __r=DB.settings.recurring[i]; if(__r&&__r.id) marcarLlave("recurringTs",__r.id); DB.settings.recurring.splice(i,1); save(); render(); }
 
 /* ============ CANDADO (Face ID / Touch ID) ============ */
 function lockSupported(){ return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && window.isSecureContext); }
@@ -5804,12 +6027,39 @@ function doSignOut(){ try{ if(sb) sb.auth.signOut(); }catch(e){} session=null; i
 function pullRemote(){
   if(!sb||!session) return Promise.resolve({ok:false});
   syncMsg="Sincronizando…"; upSync();
-  var p1=sb.from(TABLE).select("data").eq("id",session.user.id).maybeSingle();
-  var p2=sb.from(TABLE_SHARED).select("data").eq("id",SHARED_ROW).maybeSingle();
+  /* Cada pull bajaba los DOS blobs completos aunque nada hubiera cambiado, y
+     el pull corre cada 60s + en cada foco. Con 3 meses capturados son ~343 KB
+     por ciclo: la pareja llegaba al 102% de la cuota gratis a los 2 años.
+     Ahora se pide primero el sello y solo se baja `data` si de verdad cambió. */
+  /* solo se pide `data` si el sello de la fila cambió desde el último pull */
+  var col1=(__selloRemoto.personal!=null)?"updated_at":"data,updated_at";
+  var col2=(__selloRemoto.shared!=null)?"updated_at":"data,updated_at";
+  var p1=sb.from(TABLE).select(col1).eq("id",session.user.id).maybeSingle();
+  var p2=sb.from(TABLE_SHARED).select(col2).eq("id",SHARED_ROW).maybeSingle();
   var prevPend=pendingForMe().length, prevSiri=siriQueue().length;
   var sigBefore=dbSig();
   return Promise.all([p1,p2]).then(function(res){
     var r=res[0], rs=res[1];
+    /* si el sello no cambió, nos ahorramos bajar el blob completo (y si sí
+       cambió pero solo pedimos el sello, se pide el dato en una 2ª vuelta) */
+    var sello1=r&&r.data&&r.data.updated_at, sello2=rs&&rs.data&&rs.data.updated_at;
+    var falta1=!r.error && sello1 && sello1!==__selloRemoto.personal && !(r.data&&r.data.data);
+    var falta2=!(rs&&rs.error) && sello2 && sello2!==__selloRemoto.shared && !(rs&&rs.data&&rs.data.data);
+    if(falta1||falta2){
+      return Promise.all([
+        falta1? sb.from(TABLE).select("data").eq("id",session.user.id).maybeSingle() : Promise.resolve(r),
+        falta2? sb.from(TABLE_SHARED).select("data").eq("id",SHARED_ROW).maybeSingle() : Promise.resolve(rs)
+      ]).then(function(res2){ return aplicarPull(res2[0],res2[1],sello1,sello2,prevPend,prevSiri,sigBefore); });
+    }
+    if(!r.error && sello1===__selloRemoto.personal && (!rs||!rs.error) && sello2===__selloRemoto.shared){
+      syncMsg="Sincronizado"; upSync(); return {ok:true};    /* nada cambió: cero descarga */
+    }
+    return aplicarPull(r,rs,sello1,sello2,prevPend,prevSiri,sigBefore);
+  }).catch(function(){ syncMsg="Sin conexión."; upSync(); return {ok:false}; });
+}
+var __selloRemoto={personal:null,shared:null};
+function aplicarPull(r,rs,sello1,sello2,prevPend,prevSiri,sigBefore){
+  return (function(){
     applyingRemote=true;
     if(!r.error && r.data && r.data.data){ DB=migrate(mergeDB(DB,r.data.data)); }
     if(rs && !rs.error && rs.data && rs.data.data){ mergeShared(rs.data.data); }
@@ -5821,10 +6071,10 @@ function pullRemote(){
     else if(nowSiri>prevSiri){ buzz(8); toast("Siri: "+(nowSiri-prevSiri)+" en cola",true,{label:"Ver",fn:openNotifs}); }
     syncMsg=(r.error)?("Error: "+r.error.message):"Sincronizado"; upSync();
     /* cuántos registros vio la nube: sirve de red contra un push que la vacíe */
-    if(!r.error){ __remotoVisto.personal=(r.data&&r.data.data&&r.data.data.entries)?Object.keys(r.data.data.entries).length:0; }
-    if(rs && !rs.error){ __remotoVisto.shared=(rs.data&&rs.data.data&&rs.data.data.entries)?Object.keys(rs.data.data.entries).length:0; }
+    if(!r.error){ __remotoVisto.personal=(r.data&&r.data.data&&r.data.data.entries)?Object.keys(r.data.data.entries).length:0; __selloRemoto.personal=sello1||__selloRemoto.personal; }
+    if(rs && !rs.error){ __remotoVisto.shared=(rs.data&&rs.data.data&&rs.data.data.entries)?Object.keys(rs.data.data.entries).length:0; __selloRemoto.shared=sello2||__selloRemoto.shared; }
     return {ok:!r.error && !(rs&&rs.error)};
-  }).catch(function(){ syncMsg="Sin conexión."; upSync(); return {ok:false}; });
+  })();
 }
 /* la tabla personal solo guarda MIS registros (scope personal) + los Ratones que yo pagué;
    el resto de Ratones vive en shared_data. Así ninguno pisa lo del otro. */
@@ -5836,15 +6086,20 @@ function myEntriesForPersonal(){
   return o;
 }
 var __remotoVisto={personal:null,shared:null};
+/* ids que DEJARON de ser conjuntos, con el sello de cuándo. Viajan en el blob
+   compartido como marcadores `_left` para que el otro teléfono los suelte. */
+function sharedLeft(){ return DB.settings.sharedLeft||(DB.settings.sharedLeft={}); }
 function sharedEntriesAll(){
   var o={}; for(var id in DB.entries){ var e=DB.entries[id]; if(e&&(e.scope==="shared"||e.mirror)) o[id]=e; }
+  var sl=sharedLeft();
+  for(var lid in sl){ if(!o[lid]) o[lid]={id:lid,_left:true,updatedAt:sl[lid]}; }
   return o;
 }
 function pushRemote(){
   if(!sb||!session) return Promise.resolve();
-  DB.updatedAt=Date.now();
+  DB.updatedAt=stamp();
   var clean={schemaVersion:DB.schemaVersion,settings:DB.settings,entries:myEntriesForPersonal(),learn:DB.learn,siriQueue:DB.siriQueue||[],siriDone:DB.siriDone||[],updatedAt:DB.updatedAt};
-  var sharedBlob={entries:sharedEntriesAll(),meta:DB.sharedMeta,updatedAt:Date.now()};
+  var sharedBlob={entries:sharedEntriesAll(),meta:DB.sharedMeta,updatedAt:stamp()};
   /* red de seguridad: subir CERO registros encima de una nube que tenía
      historia es siempre un accidente (purga de iOS, pull a medias), nunca una
      intención. Se aborta y se avisa en vez de borrar. */
@@ -5861,6 +6116,8 @@ function pushRemote(){
 /* fusiona el blob compartido: registros por updatedAt, meta por updatedAt */
 function mergeShared(remote){
   remote=remote||{};
+  verSello(remote.updatedAt); if(remote.meta) verSello(remote.meta.updatedAt);
+  Object.keys(remote.entries||{}).forEach(function(k){ var x=remote.entries[k]; if(x) verSello(x.updatedAt); });
   var re=remote.entries||{};
   function prog(e){ /* peso de progreso para desempatar timestamps iguales:
                        los estados que avanzan (borrado, revisado, aceptado) ganan */
@@ -5873,6 +6130,15 @@ function mergeShared(remote){
        (por desfase de versiones entre los dos teléfonos) se metía en tu
        contabilidad personal, pisaba tus registros por id y el siguiente push
        los subía a TU cash_data. */
+    /* marcador de salida: el otro pasó este movimiento a su personal */
+    if(b._left){
+      var sl2=sharedLeft();
+      if(!sl2[k] || b.updatedAt>sl2[k]) sl2[k]=b.updatedAt;    /* se re-publica hasta que ambos converjan */
+      if(a && a.scope==="shared" && (a.updatedAt||0)<(b.updatedAt||0) && !a.deleted){
+        a.deleted=true; a.updatedAt=b.updatedAt;               /* yo lo suelto: no era mío como personal */
+      }
+      return;
+    }
     if(!(b.scope==="shared"||b.mirror)) return;
     if(typeof b.amount!=="number"||!isFinite(b.amount)) return;
     if(typeof b.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return;
@@ -5913,6 +6179,8 @@ function scheduleSync(){ if(!sb||!session) return; clearTimeout(pushTimer); sync
 function upSync(){ var el=document.getElementById("syncline"); if(el) el.textContent=syncMsg; }
 function mergeDB(local,remote){
   local=local||{}; remote=remote||{};
+  verSello(remote.updatedAt);
+  Object.keys(remote.entries||{}).forEach(function(k){ var x=remote.entries[k]; if(x) verSello(x.updatedAt); });
   var ls=local.settings||{}, rs=remote.settings||{};
   var lu=local.updatedAt||0, ru=remote.updatedAt||0;
   /* BASE VIRGEN: esta base jamás ha empujado (updatedAt 0) y la nube sí tiene
@@ -5971,20 +6239,38 @@ function mergeDB(local,remote){
      un recurrente o una palabra NO resucita en el pull previo al push. */
   if(ru>lu){
     var win=virgin?rs:ls, lose=virgin?ls:rs;
-    out.settings.budgets=Object.assign({},lose.budgets||{},win.budgets||{});
-    out.settings.budgetRoll=Object.assign({},lose.budgetRoll||{},win.budgetRoll||{});
-    out.settings.accountColors=Object.assign({},lose.accountColors||{},win.accountColors||{});
+    /* ---- fusión POR LLAVE con sello propio (v6.9.1) ----
+       La unión no distingue "nunca existió" de "lo borré", así que borrar un
+       presupuesto/recurrente/palabra/color RESUCITABA. Ahora cada llave trae
+       su sello en un mapa paralelo `*Ts`, donde la llave SIGUE presente cuando
+       la borras: gana el sello mayor, y si el ganador no tiene valor es un
+       borrado. Sirve gracias al reloj lógico: con la hora de pared, un
+       teléfono desfasado impondría un borrado viejo. */
+    var fb=fusionPorLlave(ls.budgets,ls.budgetsTs,rs.budgets,rs.budgetsTs);
+    out.settings.budgets=fb.val; out.settings.budgetsTs=fb.ts;
+    var frl=fusionPorLlave(ls.budgetRoll,ls.budgetRollTs,rs.budgetRoll,rs.budgetRollTs);
+    out.settings.budgetRoll=frl.val; out.settings.budgetRollTs=frl.ts;
+    var fcl=fusionPorLlave(ls.accountColors,ls.accountColorsTs,rs.accountColors,rs.accountColorsTs);
+    out.settings.accountColors=fcl.val; out.settings.accountColorsTs=fcl.ts;
     out.settings.budgetHist=Object.assign({},lose.budgetHist||{},win.budgetHist||{});
     out.settings.budgetHist[curMonth()]=Object.assign({},out.settings.budgets); /* re-sellar el mes vivo (v6.8.2) */
-    out.settings.recurring=(function(){ var seen={},arr=[];
-      (win.recurring||[]).concat(lose.recurring||[]).forEach(function(r){
-        if(!r) return; var id=r.id||JSON.stringify(r.template||r);
-        if(seen[id]) return; seen[id]=1; arr.push(r); });
+
+    function comoMapa(arr,llave){ var m={}; (arr||[]).forEach(function(r){ var k=llave(r); if(k!=null&&!(k in m)) m[k]=r; }); return m; }
+    var kRec=function(r){ return (r&&r.id)?r.id:null; };
+    var fRec=fusionPorLlave(comoMapa(ls.recurring,kRec),ls.recurringTs,comoMapa(rs.recurring,kRec),rs.recurringTs);
+    out.settings.recurringTs=fRec.ts;
+    out.settings.recurring=(function(){ var arr=[],vistos={};
+      (ls.recurring||[]).concat(rs.recurring||[]).forEach(function(r){
+        var k=kRec(r);
+        if(k==null){ arr.push(r); return; }          /* histórico sin id: se conserva */
+        if(vistos[k]||!(k in fRec.val)) return; vistos[k]=1; arr.push(fRec.val[k]); });
       return arr; })();
-    out.settings.customRules=(function(){ var seen={},arr=[];
-      (win.customRules||[]).concat(lose.customRules||[]).forEach(function(r){
-        if(!Array.isArray(r)||!r[0]) return; var k=String(r[0]).toLowerCase();
-        if(seen[k]) return; seen[k]=1; arr.push(r); });
+    var kRul=function(r){ return (Array.isArray(r)&&r[0])?String(r[0]).toLowerCase():null; };
+    var fRul=fusionPorLlave(comoMapa(ls.customRules,kRul),ls.customRulesTs,comoMapa(rs.customRules,kRul),rs.customRulesTs);
+    out.settings.customRulesTs=fRul.ts;
+    out.settings.customRules=(function(){ var arr=[],vistos={};
+      (ls.customRules||[]).concat(rs.customRules||[]).forEach(function(r){
+        var k=kRul(r); if(k==null||vistos[k]||!(k in fRul.val)) return; vistos[k]=1; arr.push(fRul.val[k]); });
       return arr; })();
   }
   var le=local.entries||{},re=remote.entries||{},keys={};
@@ -5996,8 +6282,13 @@ function mergeDB(local,remote){
 /* ============ misc ============ */
 function dayLabel(isoStr){ var d=E.fromISO(isoStr),t=E.todayISO(); if(isoStr===t) return "Hoy"; if(isoStr===E.addDays(t,-1)) return "Ayer"; return d.toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"}); }
 var __tabDrag=false;
+/* LAS 5 RANURAS SON DIARIAS (v6.9.2). Exportar gastaba una en una acción
+   MENSUAL (y su menú repetía «Ajustes», que ya vive en el engrane del header);
+   ahora vive en Ajustes → Datos. Su lugar lo toma Ratones, que sí se consulta
+   a diario cuando hay gasto en pareja y hasta hoy era el 6º ícono escondido
+   dentro del segmento de Resumen. */
 function renderTabs(){
-  var tabs=[["reg","Registrar","reg"],["saldo","Saldo","saldo"],["hist","Historial","hist"],["res","Resumen","res"],["exp","Exportar","exp"]];
+  var tabs=[["reg","Registrar","reg"],["saldo","Saldo","saldo"],["hist","Historial","hist"],["res","Resumen","res"],["rat","Ratones","mouse"]];
   var el=document.getElementById("tabs");
   if(__tabDrag){ /* durante el drag solo actualiza clases, sin reconstruir */
     var bs=el.querySelectorAll("button");
@@ -6007,7 +6298,7 @@ function renderTabs(){
   /* reconstruir solo si la barra aún no existe o cambió su contenido (perfil);
      re-renderizar dentro de la misma tab NO debe tocar el DOM de la barra —
      eso reiniciaba la animación del indicador y se veía el "brinquito" */
-  var sig="v1|"+profInitial();
+  var sig="v2|"+profInitial();
   if(el.getAttribute("data-sig")===sig && el.querySelectorAll("button").length===tabs.length){
     var bs2=el.querySelectorAll("button");
     for(var k=0;k<bs2.length;k++) bs2[k].classList.toggle("on",V.tab===tabs[k][0]);
@@ -6017,9 +6308,13 @@ function renderTabs(){
   el.setAttribute("data-sig",sig);
   el.innerHTML='<div class="tabind" id="tabind"></div>'+tabs.map(function(t){ var on=(V.tab===t[0]);
     var inner=ico(t[2],22);
-    if(t[0]==="exp"){ var ini=profInitial();
-      inner= ini? '<span class="tabinit">'+esc(ini)+'</span>' : ico(t[2],22)+'<span class="tabdot"></span>'; }
-    return '<button class="'+(on?"on":"")+(t[0]==="exp"?" tabexp":"")+'" onclick="go(\''+t[0]+'\')">'+inner+'<span>'+t[1]+'</span></button>'; }).join("");
+    /* la marca de perfil se mudó con la pestaña: en Ratones es donde significa
+       algo (quién eres en la pareja) y, sin sesión, que el punto ámbar avise
+       que lo compartido NO se está sincronizando. El ícono del ratón se queda:
+       una pestaña nueva tiene que poder reconocerse. */
+    if(t[0]==="rat"){ var ini=profInitial();
+      inner= ico(t[2],22)+(ini? '<span class="tabinit">'+esc(ini)+'</span>' : '<span class="tabdot"></span>'); }
+    return '<button class="'+(on?"on":"")+(t[0]==="rat"?" tabrat":"")+'" onclick="go(\''+t[0]+'\')">'+inner+'<span>'+t[1]+'</span></button>'; }).join("");
   moveTabInd();
 }
 function moveTabInd(){
@@ -6031,7 +6326,7 @@ function moveTabInd(){
 /* deslizar el dedo sobre la píldora: el indicador te sigue y suelta con resorte */
 (function(){
   var el=document.getElementById("tabs"); if(!el) return;
-  var order=["reg","saldo","hist","res","exp"], drag=null;
+  var order=["reg","saldo","hist","res","rat"], drag=null;
   function btns(){ return el.querySelectorAll("button"); }
   el.addEventListener("touchstart",function(ev){
     var t=ev.touches[0]; drag={x0:t.clientX,moved:false};
