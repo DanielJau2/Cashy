@@ -701,6 +701,12 @@ body.capturando #app{padding-bottom:0;}
 .capquick button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--dim);
   border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;}
 .capquick button.on{background:var(--acc);border-color:var(--acc);color:#fff;}
+/* v6.9.5: traer del Sheet maestro lo que Claude dejó en el Inbox */
+.capquick button.capnube{border-style:dashed;color:var(--text);}
+/* v6.9.5: banner "¿arrancamos donde te quedaste?" — mismo lienzo que la
+   tarjetita de la cola para que se lea como parte de la conversación */
+.capgap{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:12px 14px;color:var(--text);}
 .capbar{display:flex;gap:10px;align-items:flex-end;margin:12px 0 6px;}
 .capbar textarea{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--text);
   font-size:15px;font-family:inherit;padding:12px 14px;resize:none;max-height:34vh;line-height:1.35;}
@@ -853,6 +859,7 @@ function isTDC(name){ return !!TDC_SET[name]; }
 /* alias (normalizados) → cuenta. Orden: específicos primero. */
 var ACCT_ALIASES = [
   ["bbva oro","BBVA Gold"],["bbva gold","BBVA Gold"],["bbva credito","BBVA Gold"],
+  ["bbva gol","BBVA Gold"],["gold","BBVA Gold"],["golden","BBVA Gold"],["bolt","BBVA Gold"],
   ["bbva dr","BBVA Dr"],["bbva debito","BBVA Dr"],["bbva","BBVA Dr"],
   ["santander","Santander Dr"],["banamex","Banamex Dr"],["citibanamex","Banamex Dr"],
   ["openbank","Openbank"],["stori","Stori"],["cetes","CETES"],["cetesdirecto","CETES"],
@@ -862,6 +869,7 @@ var ACCT_ALIASES = [
   ["nu cajita","NU Cajita"],["cajita","NU Cajita"],["nu debito","NU Cajita"],["nu ahorro","NU Cajita"],
   ["nu cr","NU Cr"],["nu credito","NU Cr"],["nubank credito","NU Cr"],["tarjeta nu","NU Cr"],
   ["likeu","LikeU"],["like u","LikeU"],["like you","LikeU"],["laik yu","LikeU"],["laikiu","LikeU"],
+  ["i like you","LikeU"],["liu","LikeU"],["liqu","LikeU"],["laik","LikeU"],["like","LikeU"],["liquido","LikeU"],
   ["liverpool","Liverpool"],["joy","Joy"],["joy liverpool","Joy"],["costco","Costco"],["costco tarjeta","Costco"],
   ["open bank","Openbank"],["nubank","NU Cr"],
   ["efectivo","Cash"],["cash","Cash"]
@@ -909,6 +917,49 @@ function renameMap(){ return CUR_RENAMES; }
 
 /* Reglas palabra→categoría (contexto MX) — evalúa en orden, gana la 1ª */
 var RULES = [
+  /* v6.9.4 — lugares REALES sacados del histórico de Daniel (3,007 movimientos
+     de su Google Sheets, dic 2023 → ago 2026). Solo entran los que aparecen
+     varias veces y con una categoría inequívoca; los repartidos entre 4
+     categorías (Amazon, Sams, Liverpool, Shein) se quedan FUERA a propósito:
+     ahí el motor debe callarse y dejar que tú elijas.
+     Van arriba porque RULES gana la primera: "mercado libre" tiene que ganarle
+     a "mercado", que lo mandaba a Abarrotes 235 veces seguidas. */
+  ["mercado libre","Hogar"],["mercadolibre","Hogar"],       /* 235 movs · 55% Hogar (hoy: Abarrotes, 2%) */
+  ["mercado pago","Teléfono"],                              /* 8/11 son recargas (hoy: Abarrotes, 0%) */
+  ["parco","Estacionamiento"],                              /* 28/28 */
+  ["macstore","Gadgets"],["mac store","Gadgets"],           /* 24/24 */
+  ["ishop","Gadgets"],["i shop","Gadgets"],                 /* 12/12 */
+  ["aeromexico","Transporte"],["trenitalia","Transporte"],  /* 17/17 · 5/5 */
+  ["despegar","Alojamiento"],                               /* 13/13 */
+  ["templo","Donaciones"],                                  /* 12/12 */
+  ["radial","Mecánico"],["car wash","Mecánico"],["carwash","Mecánico"],  /* 12/12 · 3/3 */
+  ["ps store","Videojuegos"],["playstation store","Videojuegos"],        /* 11/13 */
+  ["tiktok shop","Regalos"],                                /* 30/41 */
+  ["kfc","Delivery"],["dominos","Delivery"],["domino s","Delivery"],     /* 8/8 · 7/8 */
+  ["carls jr","Restaurante"],["carl s jr","Restaurante"],   /* 7/7 */
+  ["dairy queen","Restaurante"],                            /* 9/11 */
+  ["frankenstein","Peluquería"],                            /* 8/8 — su barbería */
+  ["minisuper","Abarrotes"],["mini super","Abarrotes"],     /* 9/10 */
+  ["purificadora","Abarrotes"],["ciel","Abarrotes"],        /* 3/3 · 6/6 */
+  ["innvictus","Zapatos"],                                  /* 4/6 */
+  ["lefties","Ropa"],                                       /* 8/15 */
+  ["condominio","Renta"],                                   /* 9/9 (Condominio Góndolas) */
+  ["ticketmaster","Salidas"],                               /* 3/3 */
+  ["chopo","Consultas/Estudios"],                           /* 3/3 */
+  ["getyourguide","Actividades"],["get your guide","Actividades"],       /* 3/3 */
+  ["flywheel","Flywheel"],                                  /* 54/58 (Flywheel + Flywheel Otros) */
+  /* v6.9.3 — reglas salidas del dictado real de Daniel (agosto 2026) */
+  ["regalo","Regalos"],["regalos","Regalos"],["regalito","Regalos"],["regalitos","Regalos"],
+  ["apuestas","Apuestas"],["alergologo","Consultas/Estudios"],
+  ["fan fest","Salidas"],["estadio","Salidas"],["s a t","Impuestos"],
+  ["cashback","Cashback"],
+  ["comida en el trabajo","Cafetería Trabajo"],["comida del trabajo","Cafetería Trabajo"],
+  ["cafeteria del trabajo","Cafetería Trabajo"],
+  ["club atlas","Salidas"],["atlas colomos","Salidas"],["salidas","Salidas"],
+  ["farmacias guadalajara","Medicina"],["farmacia guadalajara","Medicina"],
+  ["farmacias similares","Medicina"],["farmacia similares","Medicina"],
+  ["autocompara","Seguro Auto"],["seguro del coche","Seguro Auto"],
+  ["mcdonald","Restaurante"],["mcdonalds","Restaurante"],
   ["uber eats","Delivery"],["ubereats","Delivery"],["didi food","Delivery"],["didifood","Delivery"],
   ["rappi","Delivery"],["sin delantal","Delivery"],["delivery","Delivery"],["a domicilio","Delivery"],
   ["pedi comida","Delivery"],["mande pedir","Delivery"],["mande a pedir","Delivery"],
@@ -958,6 +1009,9 @@ var RULES = [
   ["aseguranza del coche","Seguro Auto"],["poliza del auto","Seguro Auto"],
   ["estacionamiento","Estacionamiento"],["parking","Estacionamiento"],["parquimetro","Estacionamiento"],
   ["valet","Estacionamiento"],["pension del coche","Estacionamiento"],["cajon","Estacionamiento"],
+  /* el seguro va ANTES que "médico"/"doctor": "pagué el seguro médico" es una
+     póliza, no una consulta, y la regla genérica se lo estaba comiendo. */
+  ["seguro medico","Seguro Médico"],["gastos medicos","Seguro Médico"],["seguro de salud","Seguro Médico"],
   ["dentista","Consultas/Estudios"],["consulta","Consultas/Estudios"],["doctor","Consultas/Estudios"],
   ["medico","Consultas/Estudios"],["laboratorio","Consultas/Estudios"],["analisis","Consultas/Estudios"],
   ["radiografia","Consultas/Estudios"],["ultrasonido","Consultas/Estudios"],["estudios","Consultas/Estudios"],
@@ -965,11 +1019,17 @@ var RULES = [
   ["farmacia","Medicina"],["similares","Medicina"],["benavides","Medicina"],["del ahorro","Medicina"],
   ["san pablo","Medicina"],["medicina","Medicina"],["medicamento","Medicina"],["pastillas","Medicina"],
   ["receta","Medicina"],["antibiotico","Medicina"],["jarabe","Medicina"],
-  ["seguro medico","Seguro Médico"],["gastos medicos","Seguro Médico"],["gnp","Seguro Médico"],
-  ["seguro de salud","Seguro Médico"],
+  /* GNP asegura las dos cosas, pero en el histórico de Daniel es 24/24 el
+     seguro del COCHE, cero veces el médico. Va aquí abajo a propósito: si la
+     frase dice "seguro médico" o "seguro del coche", manda lo que dijiste. */
+  ["gnp","Seguro Auto"],
   ["netflix","Entretenimiento"],["spotify","Entretenimiento"],["disney","Entretenimiento"],["hbo","Entretenimiento"],
   ["hbo max","Entretenimiento"],["prime video","Entretenimiento"],["amazon prime","Entretenimiento"],
   ["youtube premium","Entretenimiento"],["apple tv","Entretenimiento"],["crunchyroll","Entretenimiento"],
+  /* "apple" a secas = la suscripción (35/38 en su histórico). Va DESPUÉS de
+     "apple tv", que es contenido, y antes de nada más: si la compra fue un
+     aparato, el lugar dice MacStore/iShop y esas reglas ya ganaron arriba. */
+  ["apple","Servicios"],
   ["paramount","Entretenimiento"],["star plus","Entretenimiento"],["vix","Entretenimiento"],["streaming","Entretenimiento"],
   ["icloud","Servicios"],["google one","Servicios"],["dropbox","Servicios"],["chatgpt","Servicios"],
   ["openai","Servicios"],["notion","Servicios"],["canva","Servicios"],["adobe","Servicios"],["dominio","Servicios"],
@@ -1019,7 +1079,7 @@ var RULES = [
 ];
 
 var INCOME_REFUND = ["reembolso","me reembolsaron","me regresaron","devolucion","me devolvieron"];
-var INCOME_VERBS = ["me pagaron","me pago","cobre","recibi","me dieron","me depositaron","gane","vendi","venta","aguinaldo","bono","me llego"];
+var INCOME_VERBS = ["me pagaron","me pago","cobre","recibi","me dieron","me depositaron","gane","vendi","venta","aguinaldo","bono","me llego","me llegaron","ingreso","ingresaron","cashback","entro a la cuenta","abono","rendimiento","rendimientos","quincena","salario","sueldo","fondo de ahorro","nomina"];
 var RET_WORDS = ["retiro","retire","retiraste","saque","cajero","dispuse","disposicion","saque dinero"];
 var DEP_WORDS = ["deposito","deposite","meti al banco","ingrese al banco","abono al banco"];
 var PAY_WORDS = ["pago","pague","abone","liquide","pago de tarjeta","abono a la tarjeta","pago a la tdc"];
@@ -1452,12 +1512,12 @@ function firstTDCIn(str){
   return null;
 }
 /* cuenta de pago: la que sigue a "con / tarjeta / tdc"; o "efectivo/cash" suelto */
-var ACC_FILLER="(?:la|el|mi|un|una|tarjeta|tdc|de|del|credito|debito)";
+var ACC_FILLER="(?:la|el|mi|un|una|tarjeta|tdc|de|del|credito|debito|cuenta|banco|mis)";
 function escRe(x){ return x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); }
 function detectAccount(text, sinFonetica){
   var t=normAlnum(text);
   /* "en/a X" solo señala CUENTA si hay verbo de dinero-entrando; si no, "en costco" es la tienda */
-  var MOVE_RE=/\b(ingres\w*|deposit\w*|reembols\w*|devolv\w*|devuelv\w*|abon\w*|cayo|cayeron|entro|entraron|llego|llegaron|llega|transfer\w*|recib\w*|retir\w*|nomina)\b/;
+  var MOVE_RE=/\b(ingres\w*|deposit\w*|reembols\w*|devolv\w*|devuelv\w*|abon\w*|cayo|cayeron|entro|entraron|llego|llegaron|llega|transfer\w*|recib\w*|retir\w*|nomina|quincena|salario|sueldo)\b/;
   var canPrep=MOVE_RE.test(t);
   for(var i=0;i<CUR_ALIASES.length;i++){
     var a=escRe(CUR_ALIASES[i][0]);
@@ -1481,7 +1541,7 @@ function detectAccount(text, sinFonetica){
    exacto — sin eso, cualquier palabra parecida se volvería una cuenta. */
 var ART_STOP={la:1,el:1,los:1,las:1,un:1,una:1,unos:1,unas:1,mi:1,mis:1,su:1,sus:1,de:1,del:1,al:1,lo:1};
 var ACC_CONECT={con:1,tarjeta:1,tdc:1,pague:1,pago:1,pagando:1};  /* "compre" NO: el matcher exacto tampoco lo acepta */
-var ACC_PUENTE={la:1,el:1,mi:1,un:1,una:1,de:1,del:1,credito:1,debito:1,tarjeta:1,tdc:1};
+var ACC_PUENTE={la:1,el:1,mi:1,un:1,una:1,de:1,del:1,credito:1,debito:1,tarjeta:1,tdc:1,cuenta:1,banco:1};
 var _fonAcc=null, _fonAccSig=null;
 function candidatosCuenta(){
   var sig=CUR_ALIASES.length+"|"+(CUR_ALIASES[0]?CUR_ALIASES[0][0]:"");
@@ -1521,6 +1581,34 @@ function detectAccountFonSpan(t){
   return mejor||null;
 }
 
+/* Último recurso para la cuenta: un alias SUELTO, sin "con" delante.
+   «pago del seguro del coche en autocompara Santander» decía Santander y aun
+   así caía en Efectivo, porque el matcher exige un conector de pago. Aquí se
+   acepta el alias con una sola condición: que no venga presentado como LUGAR
+   ("en Costco", "de la Liverpool" = la tienda, no la tarjeta). Se marca como
+   deducción, no como algo que dijiste: la UI lo pinta en ámbar. */
+var PREP_LUGAR={en:1,a:1,al:1,de:1,del:1,desde:1,hacia:1,para:1};
+/* determinante delante = la palabra es un sustantivo común, no una marca:
+   "una CAJITA feliz" no es la NU Cajita, "la casita" no es un banco. */
+var DET_LUGAR={un:1,una:1,unos:1,unas:1,el:1,la:1,los:1,las:1,mi:1,mis:1,su:1,sus:1,
+  este:1,esta:1,estos:1,estas:1,ese:1,esa:1,otro:1,otra:1,otros:1,otras:1,cada:1,algun:1,alguna:1};
+function detectAccountSuelto(t){
+  var toks=String(t||"").split(" ").filter(Boolean);
+  if(!toks.length) return null;
+  for(var i=0;i<CUR_ALIASES.length;i++){
+    var al=CUR_ALIASES[i][0].split(" ");
+    for(var j=0;j+al.length<=toks.length;j++){
+      var hit=true, k;
+      for(k=0;k<al.length;k++) if(toks[j+k]!==al[k]){ hit=false; break; }
+      if(!hit) continue;
+      var ant=j>0?toks[j-1]:null;
+      if(ant && (PREP_LUGAR[ant]||DET_LUGAR[ant])) continue;
+      return CUR_ALIASES[i][1];
+    }
+  }
+  return null;
+}
+
 /* ---------------------- transferencias ---------------------- */
 function parseTransfer(text, ctx){
   /* montos distintos: "transferí 1000 de ARQ a Santander llegaron 17000" (divisas):
@@ -1542,6 +1630,14 @@ function parseTransfer(text, ctx){
 
   // Pago de TDC (una sola línea a TDC): solo si la tarjeta es el OBJETO del pago,
   // no cuando es el MÉTODO ("con <tdc>" = compra pagada con esa tarjeta).
+  if(isPay && tdc && !isXfer && tdc===payMethod){
+    /* la mención de la tarjeta capturó también el "pago de tarjeta de crédito X":
+       se quita la tarjeta del texto y se busca la cuenta que queda */
+    var tNoTdc=t;
+    CUR_ALIASES.forEach(function(al){ if(al[1]===tdc) tNoTdc=tNoTdc.replace(new RegExp("\\b"+escRe(al[0])+"\\b","g")," "); });
+    var pm2=detectAccount(tNoTdc,true);
+    if(pm2 && pm2!==tdc) payMethod=pm2;
+  }
   if(isPay && tdc && !isXfer && tdc!==payMethod){
     var fromPay=payMethod || fromDE || null;
     return {kind:"transfer", from:fromPay, to:tdc, amount:amount, msi:msi, tdcpay:true, toAmount:toAmt};
@@ -1558,6 +1654,12 @@ function detectType(normText){
   for(i=0;i<INCOME_REFUND.length;i++) if(hasKw(normText,INCOME_REFUND[i])) return "Ingreso";
   for(i=0;i<INCOME_VERBS.length;i++) if(hasKw(normText,INCOME_VERBS[i])) return "Ingreso";
   return "Egreso";
+}
+/* qué palabra de RULES produjo esta categoría (para no repetirla como lugar) */
+function ruleKeywordFor(normText, cat){
+  if(!cat) return null;
+  for(var i=0;i<RULES.length;i++){ if(RULES[i][1]===cat && hasKw(normText,RULES[i][0])) return RULES[i][0]; }
+  return null;
 }
 function detectCategory(normText, ctx, sinFonetica){
   ctx=ctx||{};
@@ -1628,15 +1730,175 @@ function detectCategoryFon(normText, ctx){
   }
   return null;
 }
-var PLACE_STOP={de:1,en:1,el:1,la:1,los:1,las:1,un:1,una:1,por:1,para:1,con:1,me:1,mi:1,ayer:1,hoy:1,antier:1,pesos:1,peso:1,y:1,del:1,al:1,tarjeta:1};
+/* ==================== lugar (v6.9.4) ====================
+   El lugar es la columna que Daniel llena SIEMPRE: en su histórico real,
+   2,934 de 3,007 movimientos traen Place. El motor llenaba la mitad, porque
+   solo sabía leer «en X» y cortaba el nombre al primer conector.
+
+   Tres capas, de más a menos explícito:
+     1. «en X»  → lo que dijiste, tal cual (incluye "un/una": "en un museo").
+     2. el sobrante de la frase, si queda algún sustantivo informativo.
+     3. la palabra que produjo la categoría, SOLO si aporta algo que la
+        categoría no dice ya ("de netflix" → Netflix; "de renta" → nada,
+        porque la categoría ya se llama Renta).
+   Si ninguna capa da algo limpio, el lugar se queda VACÍO: un lugar inventado
+   contamina el histórico y el aprendizaje para siempre; uno vacío solo pide
+   un toque en la UI. */
+
+/* corta siempre: conectores, unidades, ámbito, plásticos */
+/* Ojo con las palabras de UNA letra: sin "a" en esta lista, «en macstore A 12
+   meses» dejaba el lugar en «Macstore A». */
+var PLACE_STOP={de:1,en:1,el:1,la:1,los:1,las:1,un:1,una:1,unos:1,unas:1,por:1,para:1,con:1,sin:1,
+  me:1,mi:1,mis:1,su:1,sus:1,le:1,les:1,lo:1,nos:1,se:1,te:1,
+  a:1,o:1,u:1,e:1,y:1,ni:1,si:1,no:1,es:1,son:1,fue:1,ya:1,mas:1,muy:1,pero:1,
+  sobre:1,entre:1,hasta:1,desde:1,hacia:1,tras:1,segun:1,durante:1,
+  ayer:1,hoy:1,antier:1,pesos:1,peso:1,del:1,al:1,tarjeta:1,tdc:1,msi:1};
+/* van DENTRO del nombre, nunca al principio ni al final: "Finca Los Altos",
+   "Cuarto de Kilo", "Fonda Doña Petrita", "Hotel el Pescador" — todos son
+   lugares reales suyos que el corte al primer "los/de" partía a la mitad. */
+var PLACE_LINK={de:1,del:1,la:1,las:1,el:1,los:1,y:1};
+/* palabras que jamás son un nombre de lugar aunque sobrevivan al filtro:
+   verbos de dinero y sustantivos de movimiento (el resto lo cubre CAT_STOP,
+   que ya trae PAL_COMUN entera). */
+var PLACE_NOUN_STOP=("ingreso ingresos egreso egresos abono abonos deposito depositos retiro retiros "+
+ "transferencia transferencias reembolso reembolsos compra compras venta ventas cargo cargos saldo "+
+ "movimiento movimientos recibo recibos factura facturas mensualidad mensualidades cuota cuotas "+
+ "cobro cobros importe monto montos intereses interes msi credito debito efectivo contado "+
+ "cobraron costo puse deje cargue pagamos gastamos compramos dieron dimos llego llegaron "+
+ "pagaron pagaste pagas paga pagos deposite depositaron retire transferi recibi recibieron "+
+ "gane vendi cobre mande meti saque dio dieron entro entraron cayo cayeron regresaron devolvieron "+
+ "rendimiento rendimientos nomina aguinaldo bono bonos sueldo salario "+
+ "senor senora don dona").split(" ").reduce(function(m,w){ if(w) m[w]=1; return m; },{});
+
+/* Máximo 3 palabras "de contenido" y 4 tokens en total: los nombres largos de
+   su histórico ("Car Wash La Perla", "Fonda Doña Petrita") caben; una frase
+   entera, no. */
+function recolectaLugar(words){
+  var out=[], contenido=0;
+  for(var i=0;i<words.length;i++){
+    var wd=words[i]; if(!wd) continue;
+    if(/^\d/.test(wd)) break;
+    if(PLACE_LINK[wd]){
+      /* un conector solo entra si NO abre el nombre y si detrás viene más nombre */
+      var sig=words[i+1];
+      if(!out.length||!sig||PLACE_STOP[sig]&&!PLACE_LINK[sig]||/^\d/.test(sig)||aliasIn(sig)) break;
+      if(out.length>=4) break;
+      out.push(wd); continue;
+    }
+    if(PLACE_STOP[wd]||aliasIn(wd)) break;
+    if(contenido>=3||out.length>=4) break;
+    out.push(wd); contenido++;
+  }
+  while(out.length&&PLACE_LINK[out[out.length-1]]) out.pop();
+  return out;
+}
 function extractPlace(text){
-  var t=" "+normAlnum(text)+" ", m=t.match(/\sen\s(?:el\s|la\s|los\s|las\s)?([a-z0-9].*)$/);
+  var t=" "+normAlnum(text)+" ";
+  var m=t.match(/\sen\s(?:(?:el|la|los|las|un|una|unos|unas|mi|mis)\s)?([a-z0-9].*)$/);
   if(!m) return "";
-  var words=m[1].split(" "), out=[];
-  for(var i=0;i<words.length;i++){ var wd=words[i]; if(!wd) continue;
-    if(/^\d+$/.test(wd)) break;
-    if(PLACE_STOP[wd]||aliasIn(wd)) break; if(out.length>=3) break; out.push(wd); }
-  return out.map(titleWord).join(" ");
+  return recolectaLugar(m[1].split(" ")).map(titleWord).join(" ");
+}
+/* Palabras que nombran LO COMPRADO, no DÓNDE. Salen de RULES: "renta",
+   "gasolina", "súper", "tenis", "curso" describen la categoría, así que
+   repetirlas en la columna Lugar no agrega nada y sí estorba — en su histórico
+   el Lugar de un pago de renta dice "Sra Lucy" o "Condominio Góndolas", nunca
+   "Renta". Ojo con lo que NO está aquí: tortillería, pollería, cremería,
+   purificadora, minisuper, tienda… ésos SÍ son sus lugares reales (9, 6, 5, 3
+   y 7 movimientos con ese Lugar exacto).
+   Esto NO aplica cuando dijiste "en X": si dices "en un restaurante", el lugar
+   es Restaurante porque lo dijiste tú. */
+var PLACE_GENERICO=(
+ /* comida y salidas */ "comida almuerzo cena desayuno cafe cafecito propina tacos taco tortas torta birria "+
+ "mariscos sushi pizza hamburguesa antojitos pozole chilaquiles restaurante restaurant taqueria fonda comedor "+
+ "cerveza chelas chela cine antro bar cantina boliche concierto evento fiesta cover disco billar karaoke "+
+ "salida salidas reventon delivery domicilio "+
+ /* despensa y transporte */ "super supermercado mercado despensa mandado abarrotes tianguis "+
+ "gasolina gasolinera combustible taxi vuelo avion autobus tren transporte "+
+ /* casa y servicios */ "renta alquiler arriendo condominio agua luz electricidad gas cilindro garrafon "+
+ "internet wifi telefono celular recarga suscripcion membresia streaming dominio hosting "+
+ "hogar mueble ferreteria decoracion sabanas almohada detergente limpieza utensilios planta "+
+ /* coche */ "mecanico taller afinacion verificacion refaccion refaccionaria balanceo alineacion llanta llantas "+
+ "autopartes estacionamiento parking parquimetro valet cajon "+
+ /* salud */ "dentista consulta doctor medico laboratorio analisis radiografia ultrasonido estudios especialista "+
+ "nutriologo psicologo farmacia medicina medicamento pastillas receta antibiotico jarabe similares "+
+ /* estilo de vida */ "ropa camisa playera pantalon sudadera chamarra vestido calcetines zapatos tenis sneakers "+
+ "botas sandalias huaraches gadget audifonos cargador mouse teclado powerbank funda mica accesorio "+
+ "peluqueria barberia barbero estetica tinte corte gimnasio gym spinning pesas proteina suplemento creatina "+
+ "vitaminas skincare cosmeticos maquillaje shampoo "+
+ /* ocio, viaje y trámites */ "curso clase colegiatura escuela universidad diplomado certificacion libro examen ingles "+
+ "videojuego juego figura coleccion cartas carta manga comic vinilo coleccionable "+
+ "hotel hostal motel hospedaje posada resort tour museo parque excursion balneario actividad alberca "+
+ "donacion donativo limosna caridad regalo obsequio cumpleanos mascota perro gato veterinario croquetas "+
+ "apuesta casino loteria quiniela raspadito impuesto predial tenencia refrendo tramite comision notario "+
+ "acta licencia pasaporte multa cashback seguro seguros poliza aseguranza gastos"
+).split(" ").reduce(function(m,w){ if(w) m[w]=1; return m; },{});
+
+/* ¿este token puede ser, él solito, el nombre de un lugar? */
+function esTokenLugar(w){
+  if(!w||w.length<3||/^\d/.test(w)) return false;
+  if(PLACE_STOP[w]||PLACE_LINK[w]||PLACE_NOUN_STOP[w]||CAT_STOP[w]||PLACE_GENERICO[w]) return false;
+  if(MESES.hasOwnProperty(w)||DIAS.hasOwnProperty(w)) return false;
+  if(DIA_PAL.hasOwnProperty(w)||isNumWord(w)) return false;
+  return !aliasIn(w);
+}
+/* Capa 2 y 3: del sobrante (el detalle ya limpio de monto, fecha y cuenta) se
+   toma el primer grupo de palabras informativas. `catKw` es la palabra que
+   disparó la categoría: se aparta primero, porque "estacionamiento barco" no
+   quiere decir que el lugar se llame "Estacionamiento". Si al quitarla no
+   queda nada, se usa ella misma — pero solo si dice algo que la categoría no
+   diga ya (Netflix sí; "renta" con categoría Renta, no). */
+function placeFromRest(rest, catKw, cat){
+  var toks=normAlnum(rest).split(" ").filter(Boolean);
+  if(!toks.length) return "";
+  var kw=catKw?normAlnum(catKw).split(" ").filter(Boolean):[];
+  var sinKw=toks.slice(), i, k, hit;
+  if(kw.length){
+    for(i=0;i+kw.length<=sinKw.length;i++){
+      hit=true; for(k=0;k<kw.length;k++) if(sinKw[i+k]!==kw[k]){hit=false;break;}
+      if(hit){ sinKw.splice(i,kw.length); break; }
+    }
+  }
+  var run=primerGrupo(sinKw);
+  if(run.length) return run.map(titleWord).join(" ");
+  /* solo queda la palabra de la categoría: vale como lugar si no es un eco */
+  if(!kw.length) return "";
+  if(cat && normAlnum(cat)===kw.join(" ")) return "";
+  run=primerGrupo(kw);
+  return run.length?run.map(titleWord).join(" "):"";
+}
+function primerGrupo(toks){
+  var cur=[], cont=0;
+  for(var i=0;i<toks.length;i++){
+    var w=toks[i];
+    if(esTokenLugar(w)){ if(cont>=3||cur.length>=4){ break; } cur.push(w); cont++; continue; }
+    if(PLACE_LINK[w]&&cur.length&&cur.length<4&&esTokenLugar(toks[i+1])){ cur.push(w); continue; }
+    if(cur.length) break;
+  }
+  while(cur.length&&PLACE_LINK[cur[cur.length-1]]) cur.pop();
+  return cur;
+}
+/* cómo se dijo la cuenta en la frase ("santander" → "Santander"), no cómo se
+   llama en la app ("Santander Dr") */
+function aliasTexto(norm, acc){
+  var mejor=null;
+  for(var i=0;i<CUR_ALIASES.length;i++){
+    if(CUR_ALIASES[i][1]!==acc) continue;
+    if(!hasKw(norm,CUR_ALIASES[i][0])) continue;
+    if(!mejor||CUR_ALIASES[i][0].length>mejor.length) mejor=CUR_ALIASES[i][0];
+  }
+  return mejor?mejor.split(" ").map(titleWord).join(" "):"";
+}
+/* El dictado nativo escribe las siglas como son ("OP", "CFE", "GNP"); pasarlas
+   por titleWord las volvía "Op", "Cfe". Se recupera la forma del texto original
+   cuando venía en mayúsculas. */
+function respetaMayusculas(orig, place){
+  if(!place) return place;
+  return place.split(" ").map(function(w){
+    var re=new RegExp("(^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9])("+escapeRe(w)+")(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9])","i");
+    var m=re.exec(orig);
+    if(m&&m[2]===m[2].toUpperCase()&&m[2].length<=5&&/[A-Z]/.test(m[2])) return m[2];
+    return w;
+  }).join(" ");
 }
 function titleWord(w){ return w.charAt(0).toUpperCase()+w.slice(1); }
 var BRIDGE_ACC={con:1,pagando:1,pague:1,pago:1,la:1,el:1,mi:1,un:1,una:1,tarjeta:1,tdc:1,de:1,del:1,credito:1,debito:1};
@@ -1689,7 +1951,10 @@ function extractDetails(text, amountMatch, accountName, placeName, extraDrop){
       }
     }
   }
-  var KILL={pesos:1,peso:1,varos:1,varo:1,msi:1,meses:1,mes:1,mensualidades:1,tarjeta:1};
+  /* "débito"/"crédito" sueltos: cuando van ANTES de la cuenta los limpia el
+     puente, pero dictados después ("en Santander, débito") se quedaban en el
+     detalle. Nunca dicen nada que la cuenta no diga ya. */
+  var KILL={pesos:1,peso:1,varos:1,varo:1,msi:1,meses:1,mes:1,mensualidades:1,tarjeta:1,debito:1,credito:1};
   var LEAD={gaste:1,pague:1,compre:1,cobre:1,cobraron:1,costo:1,fueron:1,son:1,me:1,puse:1,cargue:1,pago:1,pagamos:1,gastamos:1,compramos:1};
   var EDGE={de:1,del:1,en:1,el:1,la:1,los:1,las:1,con:1,por:1,y:1,al:1,a:1,un:1,una:1,unos:1,unas:1,mi:1};
   var out=[];
@@ -1770,6 +2035,11 @@ function aprendizajeEn(texto, campo, corr, minN){
 function parseText(text, ctx){
   ctx=ctx||{}; var baseISO=ctx.today||todayISO();
   text=stripGreeting(text);
+  /* "con (el) Tag de Eurotrip, 2026" al FINAL: se captura como tag y se quita
+     antes de todo (el "2026" del nombre ya no compite como monto) */
+  var tagsCap=null;
+  text=String(text||"").replace(/(?:\besto\s+para\s+)?(?:\bpara\s+)?\bcon\s+(?:el\s+)?tag\s+(?:de\s+)?([^]+?)\s*$/i,
+    function(m0,g){ tagsCap=g.replace(/[.,]+/g," ").replace(/\s+/g," ").trim(); return " "; });
 
   /* 1º conjunto/personal y quién pagó — ANTES que el detector de regalos,
      para que "efectivo … pagó ratona conjunto" sea gasto compartido y no un regalo */
@@ -1831,7 +2101,8 @@ function parseText(text, ctx){
   var accApre=accExacto?null:aprendizajeEn(norm,"account",ctx.corr);
   var accFonR=(accExacto||accApre)?null:detectAccountFonSpan(norm);
   var accFon=accFonR?accFonR.acc:null;
-  var account=accExacto||accApre||accFon||ctx.account||"Cash";
+  var accSuelto=(accExacto||accApre||accFon)?null:detectAccountSuelto(norm);
+  var account=accExacto||accApre||accFon||accSuelto||ctx.account||"Cash";
   var catExacto=detectCategory(norm, ctx, true);
   var catApre=catExacto?null:aprendizajeEn(norm,"category",ctx.corr);
   var catFon=(catExacto||catApre)?null:detectCategoryFon(norm, ctx);
@@ -1846,10 +2117,29 @@ function parseText(text, ctx){
     if(k==="in")type="Ingreso";
     else if(k==="out" && (catSegura || type!=="Ingreso")) type="Egreso"; }
   if(!category){ var oi=(type==="Ingreso")?"Otros Ingresos":null; category=(oi&&rmap[oi])?rmap[oi]:oi; }
-  var place=extractPlace(noDate), details=extractDetails(noDate, amtRes?amtRes.match:null, account, place, accFonR?accFonR.frase:null);
+  var place=extractPlace(noDate);
+  var details=extractDetails(noDate, amtRes?amtRes.match:null, account, place, accFonR?accFonR.frase:null);
+  /* Sin «en X», el lugar sale del sobrante. El detalle NO se recalcula: el
+     lugar se COPIA, no se muda. Moverlo dejaba detalles vacíos ("Tostadas"
+     desaparecía del detalle para reaparecer como lugar) y la frase completa es
+     justo lo que Daniel relee para acordarse de qué fue. */
+  if(!place) place=placeFromRest(details, ruleKeywordFor(norm,catExacto), catExacto);
+  /* Un ingreso sin lugar: el lugar es el banco de donde salió. No es una
+     suposición, es su convención — en el histórico los 30 cashbacks dicen
+     "Santander" y los 61 rendimientos dicen NU / Stori / Openbank / CETES. */
+  if(!place && type==="Ingreso" && accExacto && accExacto!=="Cash") place=aliasTexto(norm, accExacto);
+  place=respetaMayusculas(text, place);
   var et=(category&&CATS[category])?(type==="Egreso"?CATS[category].et:""):"";
   /* MSI sobre el texto SIN la fecha: "hace 2 meses" no son 2 meses sin intereses */
-  var msi=isTDC(account)?parseMSI(noDate):1;
+  var msiDicho=parseMSI(noDate);
+  var msi=isTDC(account)?msiDicho:1;
+  /* v6.9.4 — dijiste MSI sobre algo que no es tarjeta de crédito.
+     Pasa de verdad: «el seguro del coche en autocompara Santander a 12 meses
+     sin intereses» — Santander Dr es débito, así que los 12 meses se caen sin
+     que nadie lo diga y el gasto entra completo en un solo mes. O la cuenta
+     está mal, o falta dar de alta esa tarjeta como TDC en Ajustes: cualquiera
+     de las dos merece un aviso, no silencio. */
+  var msiIgnorado=(msiDicho>1 && !isTDC(account));
 
   if(shared){
     var learnedSh=null;
@@ -1857,15 +2147,16 @@ function parseText(text, ctx){
     category=learnedSh||sharedCatFor(category); et="";
   }
   return {
-    kind:"txn", date:dateRes.date, amount:amount, type:type, category:category,
+    kind:"txn", date:dateRes.date, amount:amount, type:type, category:category, tags:tagsCap||"",
     account:account, place:place, details:details, expenseType:et, msi:msi, shared:shared,
     paidByPartner:(paidBy==="partner"),
+    msiIgnorado:msiIgnorado, msiDicho:(msiIgnorado?msiDicho:msi),
     matched:{date:!!dateRes.match, amount:!!amtRes, category:!!category, account:!!(accExacto||accFon)},
     /* 1 = lo dijiste tal cual · 0.75 = lo deduje por sonido · ≤0.5 = default */
     conf:{
       date:   dateRes.match?1:0.5,
       amount: amtRes?1:0,
-      account: accExacto?1:(accApre?0.9:(accFon?0.75:(ctx.account?0.5:0.35))),
+      account: accExacto?1:(accApre?0.9:(accFon?0.75:(accSuelto?0.6:(ctx.account?0.5:0.35)))),
       category: catExacto?1:(catApre?0.9:(catFon?0.75:(category?0.5:0)))
     }
   };
@@ -2273,6 +2564,9 @@ function migrate(d){
   if(typeof s.startingBalance!=="number") s.startingBalance=0;
   s.startingBalanceDate=s.startingBalanceDate||E.todayISO();
   s.webhookUrl=s.webhookUrl||""; s.reminderTime=s.reminderTime||"21:00";
+  /* Sheet maestro (v6.9.5): la app puede JALAR del Inbox lo que Claude dejó
+     por el API. Viven en settings (sincronizan como cualquier escalar). */
+  s.maestroUrl=s.maestroUrl||""; s.maestroToken=s.maestroToken||"";
   s.catET=s.catET||{}; s.favAccounts=s.favAccounts||["Cash","BBVA Dr","Openbank","LikeU"];
   s.lastAccount=s.lastAccount||"Cash"; s.customRules=s.customRules||[];
   s.theme=s.theme||"light";
@@ -2779,7 +3073,7 @@ var V={tab:"reg",prevTab:"reg",mode:"Gasto",amt:"",cat:null,
   account:DB.settings.lastAccount||"Cash",xferFrom:"BBVA Dr",xferTo:"Cash",
   histMonth:E.todayISO().slice(0,7),histMode:"mes",histFrom:"",histTo:"",histScope:"all",histCat:"",histAcct:"",histMore:false,setPage:null,expPage:null,resScope:"personal",expScope:"pend",expFrom:"",expTo:"",showTA_N:false,showTA_T:false,showTA_S:false,impTab:"normal",
   resMonth:E.todayISO().slice(0,7),resKind:"Egreso",resPeriod:"mes",resDim:"cat",resFrom:"",resTo:"",resView:"bars",resCalMonth:E.todayISO().slice(0,7),
-  budScope:"personal",budPeriod:"mes",budFrom:"",budTo:"",resMore:false,capHelp:false,expBack:"set"};
+  budScope:"personal",budPeriod:"mes",budFrom:"",budTo:"",resMore:false,capHelp:false,capGapOff:false,expBack:"set"};
 
 /* ===== iconos ===== */
 var IC={
@@ -3187,6 +3481,7 @@ function capOn(){ return !!CAP.on; }
 
 function startCapture(){
   capLoad();
+  V.capGapOff=false;   /* el banner de "¿arrancamos donde te quedaste?" se re-evalúa en cada apertura */
   CAP.on=true; if(!CAP.date) CAP.date=E.todayISO();
   capSave(); V.tab="reg"; buzz(6); render(); window.scrollTo(0,0);
 }
@@ -3224,7 +3519,7 @@ function capPickDate(ev){
 
 /* ---- de un resultado del motor a una tarjetita de la cola ---- */
 function capDraftFrom(r,frase){
-  var base={_frase:frase||"",_conf:r.conf||null};
+  var base={_frase:frase||"",_conf:r.conf||null,_msiAviso:(r.msiIgnorado?(r.msiDicho||12):null)};
   if(r.kind==="transfer"){
     return Object.assign(base,{kind:"transfer",date:r.date,amount:r.amount||0,
       toAmount:(typeof r.toAmount==="number"?r.toAmount:null),
@@ -3238,7 +3533,7 @@ function capDraftFrom(r,frase){
   }
   var sh=!!r.shared;
   return Object.assign(base,{kind:"txn",date:r.date,amount:r.amount||0,type:r.type||"Egreso",
-    category:r.category||null,account:r.account||"Cash",place:r.place||"",details:r.details||"",tags:"",
+    category:r.category||null,account:r.account||"Cash",place:r.place||"",details:r.details||"",tags:r.tags||"",
     expenseType:(sh||!r.category)?"":etFor(r.category,r.type||"Egreso"),
     msi:r.msi||1,scope:sh?"shared":"personal",
     paidBy:sh?(r.paidByPartner?otherProf():prof()):undefined,
@@ -3252,6 +3547,7 @@ function capDudas(m){
   if(!m.category) d.push("falta categoría");
   var c=m._conf||{};
   if(m.category && c.category!=null && c.category<1) d.push(c.category>=0.9?"categoría aprendida":"categoría por sonido");
+  if(m._msiAviso) d.push("dijiste "+m._msiAviso+" MSI y la cuenta no es tarjeta de crédito");
   /* NO decir la cuenta no es una duda: el default (efectivo) es la regla del
      dictado desde v6.5 y se ve en la tarjeta. Si marcáramos eso, casi todo
      saldría en ámbar y el ámbar dejaría de significar algo. Solo avisamos
@@ -3314,36 +3610,63 @@ function capComando(txt){
     if(ult){ CAP.items.pop(); capSave(); if(capOn()) render(); toast("Quitado de la cola"); }
     return true;
   }
-  /* vaciar */
-  if(/^(borra todo|limpia la cola|vacia la cola)$/.test(t)){
-    if(CAP.items.length && confirm("¿Vaciar los "+CAP.items.length+" movimientos de la cola?")){ CAP.items=[]; capSave(); if(capOn()) render(); }
+  /* vaciar — CON Deshacer (v6.9.5): "borra todo" tras 40 minutos dictando es
+     el peor lugar del mundo para un accidente. El confirm se queda (el mic
+     sigue vivo y cualquier ruido podría vaciar), y además el toast ofrece
+     regresarlo todo — el mismo patrón que capRemove. */
+  if(/^(borra todo|borralo todo|limpia la cola|vacia la cola)$/.test(t)){
+    if(CAP.items.length && confirm("¿Vaciar los "+CAP.items.length+" movimientos de la cola?")){
+      var __resp=CAP.items; CAP.items=[]; capSave(); if(capOn()) render();
+      toast("Cola vaciada ("+__resp.length+")",false,{label:"Deshacer",fn:function(){
+        CAP.items=__resp.concat(CAP.items); capSave(); render(); }});
+    }
     return true;
   }
 
-  /* corregir el MONTO del último: "no, eran 350".
-     GUARDA: solo si lo que sigue es EL PURO MONTO. "era 500 de gasolina" trae
-     categoría, así que es un movimiento nuevo, no una corrección. */
-  m=t.match(/^(?:no,?\s*)?(?:era|eran|fueron|son|es)\s+(.+)$/);
+  /* corregir el MONTO del último: "no, eran 350" / "perdón, eran 350" /
+     "corrige, eran 350" / "no, era como 350" (v6.9.5: antes solo "no," —
+     cualquier otra disculpa creaba un movimiento fantasma de $350).
+     GUARDA: solo si lo que sigue es EL PURO MONTO (más muletillas de
+     estimación). "era 500 de gasolina" trae categoría → movimiento nuevo. */
+  m=t.match(/^(?:(?:no|perdon|perdoname|perdona|corrige(?:lo|la|me)?|espera(?:te)?|mejor|uy|ay|ups)\s+)*(?:que\s+)?(?:era|eran|fueron|son|es)\s+(.+)$/);
   if(m && ult){
     var a=E.parseAmount(m[1]);
     if(a && a.amount>0){
       var sobra=E.normAlnum(E.stripMatch(m[1],a.match)).split(" ")
-        .filter(function(x){ return x && !/^(pesos?|varos?|mxn|en|de|la|el|los|las|un|una)$/.test(x); });
+        .filter(function(x){ return x && !/^(pesos?|varos?|mxn|en|de|la|el|los|las|un|una|como|casi|aprox|aproximadamente|unos|unas|creo|algo|asi|mas o menos)$/.test(x); });
       if(!sobra.length){ ult.amount=a.amount; capSave(); if(capOn()) render(); toast("Monto → "+money(a.amount)); return true; }
     }
   }
 
-  /* corregir la CUENTA del último: "esa fue con la bbva" */
-  if(ult && ult.kind!=="transfer" && /^(esa|ese|eso|esa fue|ese fue|fue|cambiale la cuenta|ponla|ponlo)\b/.test(t) && E.parseAmount(t)==null){
+  /* corregir CUENTA o CATEGORÍA del último. Las dos comparten prefijos
+     («ponla en la likeu» es cuenta, «esa fue en restaurante» es categoría),
+     así que el orden importa:
+       1º  detectAccount sobre la frase entera («esa fue con la bbva»).
+       2º  si el SOBRANTE nombra una categoría por nombre (exacta/prefijo),
+           es categoría — veto al reintento de cuenta.
+       3º  si no, el sobrante presentado como pago («con X») puede ser una
+           cuenta dicha sin conector («ponla en la likeu»: detectAccount lee
+           «en la likeu» como lugar y por eso fallaba). */
+  var esCorr = ult && ult.kind!=="transfer" && E.parseAmount(t)==null;
+  var frag=null;
+  if(esCorr){
+    frag=t.replace(/^(?:cambiale la cuenta|cambiale la categoria|cambiala|cambialo|cambiale|ponla|ponlo|marcala|marcalo|esa fue|ese fue|esa es|ese es|esa|ese|eso|fue|era)\s+/,"");
+    if(frag===t) frag=null;                                   /* sin prefijo de corrección */
+    else frag=frag.replace(/^(?:la\s+)?(?:categoria|cuenta|tarjeta)\s+/,"")
+                  .replace(/^(?:a|al|en|de|del|con)\s+/,"")
+                  .replace(/^(?:la|el|los|las|una|un)\s+/,"");
+  }
+  if(esCorr && /^(esa|ese|eso|esa fue|ese fue|fue|cambiale|ponla|ponlo)\b/.test(t)){
     var acc=E.detectAccount(t);
+    if(!acc && frag && !capCatExacta(frag)) acc=E.detectAccount("con "+frag);
     if(acc){ ult.account=acc; if(!E.isTDC(acc)) ult.msi=1; ult._conf=Object.assign({},ult._conf||{},{account:1});
       capSave(); if(capOn()) render(); toast("Cuenta → "+acc); return true; }
   }
 
-  /* corregir la CATEGORÍA del último: "cámbiala a restaurante" / "esa es de súper" */
-  m=t.match(/^(?:cambiala|cambialo|ponla|ponlo|esa es|ese es|era|marcala|marcalo)\s+(?:a|al|de|del|en|como)?\s*(.+)$/);
-  if(m && ult && ult.kind!=="transfer" && E.parseAmount(t)==null){
-    var cat=capBuscaCat(m[1]);
+  /* corregir la CATEGORÍA del último: "cámbiala a restaurante" / "esa es de
+     súper" / "cámbiale la categoría a uber" / "esa fue en restaurante" */
+  if(esCorr && frag){
+    var cat=capBuscaCat(frag);
     if(cat){ ult.category=cat; ult.expenseType=(ult.scope==="shared")?"":etFor(cat,ult.type||"Egreso");
       ult._conf=Object.assign({},ult._conf||{},{category:1});
       capAprenderDe(ult,"category",cat);
@@ -3394,11 +3717,20 @@ function capBaseFecha(frag){
   }
   return ses;
 }
-/* categoría por nombre dicho: exacta, luego por reglas, luego por sonido */
-function capBuscaCat(frag){
+/* categoría POR NOMBRE, sin adivinar (exacta o prefijo). Es el árbitro entre
+   cuenta y categoría en las correcciones: «restaurante» es una categoría con
+   nombre y ninguna fonética debe convertirla en la cuenta V Restaurante. */
+function capCatExacta(frag){
   var q=E.normAlnum(frag), cats=E.catList();
   for(var i=0;i<cats.length;i++) if(E.normAlnum(cats[i])===q) return cats[i];
   for(var j=0;j<cats.length;j++) if(q && E.normAlnum(cats[j]).indexOf(q)===0) return cats[j];
+  return null;
+}
+/* categoría por nombre dicho: exacta, luego por reglas, luego por sonido */
+function capBuscaCat(frag){
+  var porNombre=capCatExacta(frag);
+  if(porNombre) return porNombre;
+  var q=E.normAlnum(frag), cats=E.catList();
   var porRegla=E.detectCategory(q,capCtx());
   if(porRegla) return porRegla;
   var r=E.mejorFonetico(q,cats.map(function(c){return [E.normAlnum(c),c];}),0.86);
@@ -3415,6 +3747,122 @@ function capAprenderDe(item,campo,valor){
   save();
 }
 
+/* ---- Inbox remoto (v6.9.5): traer lo que Claude dejó en el Sheet maestro ----
+   Claude escribe al Inbox por el API (Origen "API Claude", Estado PENDIENTE);
+   `pendientesCashy` las devuelve ya parseadas y aquí se vuelven tarjetitas de
+   la cola. Al GUARDAR el lote se avisa con `marcarTraidas` y el Sheet les pone
+   Estado "EN CASHY" (no se borran).
+
+   DEDUPLICACIÓN: los ids son números de fila del Inbox y una fila puede
+   reusarse si el Inbox se limpia, así que la huella de "ya la traje" es
+   id|fecha|monto — no el id pelón. Vive en localStorage APARTE de DB
+   (cashy_traidas_v1, mismo criterio que cashy_captura_v1): es memoria local
+   del dispositivo, no dato sincronizable. También guarda `porMarcar`: los ids
+   ya guardados en Cashy cuyo POST de marcado falló (sin red), para
+   reintentarlos en el siguiente guardado o traída — nada se pierde y nada se
+   duplica en el peor caso, solo queda una fila PENDIENTE de más en el Sheet. */
+var CLOUD_KEY="cashy_traidas_v1";
+function capCloudLoad(){
+  try{ var r=JSON.parse(localStorage.getItem(CLOUD_KEY)||"null");
+    if(r&&typeof r==="object") return {traidas:(r.traidas&&typeof r.traidas==="object")?r.traidas:{},
+                                       porMarcar:Array.isArray(r.porMarcar)?r.porMarcar:[]};
+  }catch(e){}
+  return {traidas:{},porMarcar:[]};
+}
+function capCloudSave(cl){
+  try{
+    /* cap de crecimiento: solo las 400 huellas más recientes */
+    var ks=Object.keys(cl.traidas);
+    if(ks.length>400) ks.sort(function(a,b){return (cl.traidas[a]||0)-(cl.traidas[b]||0);})
+      .slice(0,ks.length-400).forEach(function(k){ delete cl.traidas[k]; });
+    localStorage.setItem(CLOUD_KEY,JSON.stringify(cl));
+  }catch(e){}
+}
+function cloudFp(f){ return String(f.id)+"|"+String(f.date||"")+"|"+String(Number(f.amount)||0); }
+function maestroCfg(){
+  var u=String(DB.settings.maestroUrl||"").trim(), t=String(DB.settings.maestroToken||"").trim();
+  return (/^https:\/\/script\.google(usercontent)?\.com\//.test(u)&&t)?{url:u,token:t}:null;
+}
+/* fila del API → tarjetita de la cola (misma forma que capDraftFrom).
+   En el pipeline del Sheet, `account` ES la categoría y `paymentMethod` la
+   cuenta (nombres históricos de esas columnas). */
+function capCloudDraft(f){
+  var raw=Number(f.amount)||0;
+  var type=String(f.transaction||"").trim()||(raw<0?"Ingreso":"Egreso");
+  var cat=String(f.account||"").trim()||null;
+  var msi=(Number(f.meses)||1); if(!(msi>1)) msi=1;
+  return {kind:"txn",date:String(f.date||E.todayISO()),amount:Math.abs(raw),type:type,
+    category:cat,account:String(f.paymentMethod||"").trim()||"Cash",
+    place:String(f.place||""),details:String(f.details||""),tags:String(f.tags||""),
+    expenseType:cat?(String(f.expenseType||"")||etFor(cat,type)):"",
+    msi:msi,scope:"personal",
+    _frase:"",_conf:null,_msiAviso:null,_cloudId:f.id,_cloudFp:cloudFp(f)};
+}
+function capFetchCloud(){
+  var cfg=maestroCfg();
+  if(!cfg){ toast("Configura URL y token en Ajustes → Sheet maestro"); return; }
+  if(capFetchCloud._busy) return;
+  capFetchCloud._busy=true;
+  capMarcarPendientes();   /* de paso, reintenta marcados que quedaron sin red */
+  var url=cfg.url+(cfg.url.indexOf("?")<0?"?":"&")+"token="+encodeURIComponent(cfg.token)+"&accion=pendientesCashy";
+  fetch(url).then(function(r){ return r.json(); }).then(function(j){
+    capFetchCloud._busy=false;
+    if(!j||!j.ok){ toast("El Sheet respondió con error"+((j&&j.error)?(": "+j.error):"")); return; }
+    var cl=capCloudLoad(), nuevos=0;
+    (j.filas||[]).forEach(function(f){
+      if(!f||f.id==null) return;
+      var fp=cloudFp(f);
+      if(cl.traidas[fp]) return;                       /* ya traída antes: no se duplica */
+      var d=capCloudDraft(f);
+      if(!(d.amount>0)) return;
+      CAP.items.push(d);
+      cl.traidas[fp]=Date.now();
+      nuevos++;
+    });
+    capCloudSave(cl); capSave();
+    if(capOn()) render();
+    if(nuevos) toast(nuevos+" traído(s) de Claude ☁️",true);
+    else toast((j.total>0)?"Nada nuevo: eso ya lo habías traído":"Nada pendiente de Claude en el Sheet");
+  }).catch(function(){
+    capFetchCloud._busy=false;
+    toast("Sin conexión con el Sheet — nada se perdió, reintenta luego");
+  });
+}
+/* Cashy ya guardó estas filas → avisar al Sheet (Estado "EN CASHY").
+   Content-Type text/plain a propósito: application/json dispara preflight
+   CORS y Apps Script no lo contesta; doPost parsea el body igual. */
+function capMarcarTraidas(ids){
+  var cl=capCloudLoad();
+  (ids||[]).forEach(function(id){ if(id!=null&&cl.porMarcar.indexOf(id)<0) cl.porMarcar.push(id); });
+  capCloudSave(cl);
+  capMarcarPendientes();
+}
+function capMarcarPendientes(){
+  var cfg=maestroCfg(); if(!cfg) return;
+  var cl=capCloudLoad(); if(!cl.porMarcar.length) return;
+  var lote=cl.porMarcar.slice();
+  fetch(cfg.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body:JSON.stringify({token:cfg.token,accion:"marcarTraidas",ids:lote})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(j&&j.ok){
+        var c2=capCloudLoad();
+        c2.porMarcar=c2.porMarcar.filter(function(id){ return lote.indexOf(id)<0; });
+        capCloudSave(c2);
+      } else toast("El Sheet no aceptó el marcado; se reintenta en el próximo guardado");
+    })
+    .catch(function(){ /* sin red: porMarcar queda guardado y se reintenta solo */ });
+}
+/* ---- volver al día (v6.9.5): ¿desde cuándo no registras? ---- */
+function lastRegDate(){
+  var hoy=E.todayISO(), max=null;
+  E.activeEntries(liveEntries()).forEach(function(e){
+    if(e.date&&e.date<=hoy&&(!max||e.date>max)) max=e.date;
+  });
+  return max;
+}
+function capGapGo(iso){ V.capGapOff=true; capSetDate(iso); }
+
 /* ---- la cola en pantalla ---- */
 function viewCapture(){
   var items=CAP.items;
@@ -3424,7 +3872,7 @@ function viewCapture(){
     if(m.kind==="transfer"){
       linea2=esc(m.fromAccount||"?")+" → "+esc(m.toAccount||"?");
     }else{
-      linea2=esc(m.category||"Sin categoría")+' <span style="color:var(--dim);font-weight:500">· '+esc(m.account)+(m.scope==="shared"?" · 🐭":"")+(m.msi>1?(" · "+m.msi+" MSI"):"")+'</span>';
+      linea2=esc(m.category||"Sin categoría")+' <span style="color:var(--dim);font-weight:500">· '+esc(m.account)+(m.scope==="shared"?" · 🐭":"")+(m.msi>1?(" · "+m.msi+" MSI"):"")+(m._cloudId!=null?" · ☁️ Claude":"")+'</span>';
       var desc=[m.place,m.details].filter(Boolean).join(" · ");
       if(desc) linea3='<div class="cid">'+esc(desc)+'</div>';
     }
@@ -3452,6 +3900,26 @@ function viewCapture(){
        (V.capHelp?('<div class="caphint">'+hint+'</div>'):'')+'</div>')
     : ('<div class="caphint">'+hint+'</div>');
 
+  /* ¿Volviste después de días sin registrar? La sesión existe justo para eso:
+     un tap y la fecha arranca en el día SIGUIENTE a tu último registro. Solo
+     con la cola vacía y la sesión en hoy (si ya moviste la fecha o ya hay
+     tarjetas, la decisión está tomada). */
+  var gap="";
+  if(!items.length && (CAP.date||E.todayISO())===E.todayISO() && !V.capGapOff){
+    var ult=lastRegDate();
+    if(ult){
+      var dias=Math.round((E.fromISO(E.todayISO())-E.fromISO(ult))/864e5);
+      if(dias>=3){
+        var sig=E.addDays(ult,1);
+        gap='<div class="caphint capgap">Tu último registro fue el <b>'+esc(capDateLabel(ult))+'</b> ('+dias+' días). ¿Arrancamos ahí?'+
+          '<div style="display:flex;gap:8px;margin-top:9px">'+
+          '<button class="btn ghost mini" style="flex:1" onclick="capGapGo(\''+esc(sig)+'\')">Sí, desde el '+esc(capDateLabel(sig))+'</button>'+
+          '<button class="btn ghost mini" style="flex:0 0 auto" onclick="V.capGapOff=true;render()">No, hoy</button>'+
+          '</div></div>';
+      }
+    }
+  }
+
   return '<div class="capwrap">'+
     '<div class="caphead">'+
       '<button class="capdate" onclick="capPickDate(event)">'+
@@ -3464,9 +3932,10 @@ function viewCapture(){
         '<button onclick="capSetDate(E.todayISO())">hoy</button>'+
         '<button onclick="capShiftDate(1)">día siguiente ›</button>'+
         '<button onclick="capSetDate(E.addDays(CAP.date,-7))">‹ semana</button>'+
+        (maestroCfg()?'<button class="capnube" onclick="capFetchCloud()">☁️ traer de Claude</button>':'')+
       '</div>'+
     '</div>'+
-    ayuda+
+    gap+ayuda+
     /* La cola crece HACIA ARRIBA, como un chat: la última tarjeta dictada queda
        pegada al campo y al micrófono, que viven abajo, junto al pulgar. */
     '<div class="caplist">'+
@@ -3517,24 +3986,45 @@ function capRemove(i){
 function capSaveAll(){
   var faltan=CAP.items.filter(function(m){ return m.kind!=="transfer" && !m.category; });
   if(faltan.length){ toast(faltan.length+" sin categoría: tócalas para elegirla"); return; }
-  var n=CAP.items.length, guardados=0;
+  var n=CAP.items.length, guardados=0, fechas=[], nube=[];
   /* se saca de la cola CADA uno al cometerlo: si algo truena a media lista, lo
      ya guardado no se vuelve a guardar en el reintento (antes duplicaba) */
   try{
     while(CAP.items.length){
       var m=CAP.items[0];
-      var o=Object.assign({},m); delete o._conf; delete o._frase;
+      var o=Object.assign({},m); delete o._conf; delete o._frase; delete o._cloudId; delete o._cloudFp;
       if(o.kind==="transfer") commitTransfer(o);
       else { o.tags=tripTag(o.tags); commitTxn(o); }
+      if(m._cloudId!=null) nube.push(m._cloudId);
+      if(m.date) fechas.push(m.date);
       CAP.items.shift(); guardados++; capSave();
     }
   }catch(e){
     capSave(); render();
+    /* lo YA cometido sí se avisa al Sheet: esas filas viven en Cashy */
+    if(nube.length) capMarcarTraidas(nube);
     toast("Guardé "+guardados+" de "+n+"; los demás siguen en la cola");
     return;
   }
   capSave(); render();
-  toast(n+" guardados en "+capDateLabel()+" ✔",true);
+  if(nube.length) capMarcarTraidas(nube);
+  /* Capturaste meses pasados → la app "se ve vacía" (Historial y Resumen abren
+     en el mes en curso; hallazgo #8 de la auditoría funcional). El toast lleva
+     directo al mes donde acaba de caer el atraso: el más capturado y, en
+     empate, el más reciente. */
+  var mesHoy=E.todayISO().slice(0,7), cnt={};
+  fechas.forEach(function(d){ var mm=String(d).slice(0,7); if(mm && mm<mesHoy) cnt[mm]=(cnt[mm]||0)+1; });
+  var pasados=Object.keys(cnt).sort(function(a,b){ return (cnt[b]-cnt[a])||(a<b?1:-1); });
+  if(pasados.length){
+    var mv=pasados[0];
+    toast(n+" guardados ✔",true,{label:"Ver "+fmtMonth(mv),fn:function(){
+      CAP.on=false; capSave();
+      V.tab="hist"; V.histMode="mes"; V.histMonth=mv;
+      render(); window.scrollTo(0,0);
+    }});
+  } else {
+    toast(n+" guardados en "+capDateLabel()+" ✔",true);
+  }
 }
 
 /* ============ SALDO ============ */
@@ -4724,9 +5214,10 @@ function viewSettings(){
     ["cuentas","Cuentas y tarjetas","#f59e0b","saldo", accountsBlock()],
     ["recurrentes","Recurrentes","#10b981","cal", recurringBlock()+recPackBlock()],
     ["categorias","Categorías","#ef4444","hist", categoriesBlock()+catETBlock()],
-    ["diccionario","Diccionario y aprendizaje","#8b5cf6","mic", customRulesBlock()+learnBlock()],
+    ["diccionario","Diccionario y aprendizaje","#8b5cf6","mic", customRulesBlock()+danyCorrBlock()+learnBlock()],
     ["ratones","Ratones (pareja)","#ec4899","mouse", ratonesBlock()],
     ["sync","Sincronización y cuenta","#06b6d4","reg", syncBlock()+supaBlock()],
+    ["maestro","Sheet maestro (Claude)","#14b8a6","spark", maestroBlock()],
     ["siri","Atajos y Siri","#64748b","mic", siriSetBlock()],
     ["recordatorio","Recordatorio","#f97316","cal", reminderSetBlock()],
     ["efectivo","Efectivo (saldo inicial)","#22c55e","saldo", cashSetBlock()],
@@ -4739,7 +5230,7 @@ function viewSettings(){
   ];
   var groups=[["General",["general","efectivo","seguridad"]],
               ["Registro",["viaje","cuentas","recurrentes","categorias","diccionario"]],
-              ["Conexión",["ratones","sync","siri","recordatorio"]],
+              ["Conexión",["ratones","sync","maestro","siri","recordatorio"]],
               ["Datos",["exportar","respaldo"]]];
   var byId={}; pages.forEach(function(p){ byId[p[0]]=p; });
   var active=V.setPage&&byId[V.setPage]&&byId[V.setPage][4]?V.setPage:null;
@@ -4792,6 +5283,62 @@ function catETBlock(){
   return '<div class="sblk"><h3>Vital / Extraordinario</h3><p>Por categoría; cámbialo cuando quieras.</p>'+rows+'</div>';
 }
 function setCatET(c,v){ c=unq(c); DB.settings.catET[c]=v; save(); render(); }
+/* ---- Sheet maestro (v6.9.5): la otra mitad del Inbox remoto ---- */
+function maestroBlock(){
+  var on=!!maestroCfg();
+  return '<div class="sblk"><h3>Sheet maestro (Claude)</h3>'+
+    '<p>Conecta la app al API del Sheet maestro para <b>traer</b> a «Ponerme al día» lo que Claude dejó en el Inbox (Origen «API Claude», Estado PENDIENTE). Al guardar el lote, las filas se marcan <b>EN CASHY</b> en el Sheet — no se borran.</p>'+
+    '<div class="field"><div class="fl">URL del Sheet maestro</div><input id="msUrl" placeholder="https://script.google.com/…/exec" value="'+esc(DB.settings.maestroUrl||"")+'"></div>'+
+    '<div class="field"><div class="fl">Token</div><input id="msTok" placeholder="token del API (TOKEN_API del .gs)" value="'+esc(DB.settings.maestroToken||"")+'"></div>'+
+    '<button class="btn ghost mini" onclick="saveMaestro()">Guardar conexión</button>'+
+    (on?'<p style="font-size:12px;color:var(--dim);margin-top:10px">Conectado ✔ — el botón «☁️ traer de Claude» ya aparece en la sesión de captura.</p>':'')+
+    '</div>';
+}
+function saveMaestro(){
+  var u=((document.getElementById("msUrl")||{}).value||"").trim();
+  var k=((document.getElementById("msTok")||{}).value||"").trim();
+  if(u && !/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){ toast("La URL debe ser la /exec de script.google.com"); return; }
+  DB.settings.maestroUrl=u; DB.settings.maestroToken=k;
+  save(); render();
+  toast((u&&k)?"Sheet maestro conectado ✔":"Guardado (falta URL o token para activar)",!!(u&&k));
+}
+/* ---- patrones lugar→cuenta de Dany (v6.9.5) ----
+   Los cuatro patrones ≥90% y aún vivos del análisis del histórico (§8.19)
+   eran MacStore→Joy (24/24), Despegar→LikeU (13/13), New Balance→BBVA Gold
+   (9/9) y Jalisco→BBVA Gold (6/6). Se siembran SOLO los tres inequívocos.
+   «new balance» queda FUERA a propósito: tokensAprendibles descarta palabras
+   de menos de 5 letras, así que se aprendería como «balance» — palabra común
+   («el balance de la cuenta») que propondría BBVA Gold donde no toca. Un
+   patrón que dispara en falso cuesta más que teclear la cuenta una vez.
+   Se siembra directo con n:2 (el umbral de aplicación de learn.corr): son
+   patrones ya vistos 24, 13 y 6 veces en su histórico — la cuarentena de
+   "verlo dos veces" es para dedazos, no para evidencia medida. */
+var DANY_CORR=[["macstore","Joy"],["despegar","LikeU"],["jalisco","BBVA Gold"]];
+function danyCorrYa(){
+  var corr=(DB.learn&&DB.learn.corr)||{};
+  return DANY_CORR.every(function(s){ var e=corr["account|"+s[0]]; return !!e&&e.valor===s[1]&&(e.n||0)>=2; });
+}
+function importDanyCorr(){
+  DB.learn.corr=DB.learn.corr||{};
+  var n=0;
+  DANY_CORR.forEach(function(s){
+    var k="account|"+s[0], e=DB.learn.corr[k];
+    /* idempotente: si ya está sembrado (o Daniel ya lo aprendió solo con ese
+       mismo valor), no se toca — ni se re-sella ts, para no pisar aprendizaje
+       más reciente en la sincronización por unión */
+    if(e&&e.valor===s[1]&&(e.n||0)>=2) return;
+    DB.learn.corr[k]={valor:s[1],n:2,ts:Date.now()};
+    n++;
+  });
+  save(); render();
+  toast(n?("Patrones cargados: "+n+" lugar(es) → cuenta ✔"):"Ya estaban cargados",true);
+}
+function danyCorrBlock(){
+  var ya=danyCorrYa();
+  return '<div class="sblk"><h3>Patrones de Dany (lugares → cuenta)</h3>'+
+    '<p>Medidos en tu histórico real: <b>MacStore → Joy</b> (24/24), <b>Despegar → LikeU</b> (13/13) y <b>Jalisco → BBVA Gold</b> (6/6). Al dictar esos lugares, la cuenta se propone sola (en ámbar: es aprendizaje, no dicho tuyo).</p>'+
+    '<button class="btn ghost mini" onclick="importDanyCorr()">'+(ya?"Ya cargados ✔":"Cargar patrones de Dany (lugares→cuenta)")+'</button></div>';
+}
 function learnBlock(){
   var keys=Object.keys(DB.learn.places||{});
   var list=keys.length?keys.map(function(k){return '<div class="catrow"><div class="cn">'+esc(k)+' → <span style="color:var(--gold)">'+esc(DB.learn.places[k])+'</span></div><div class="tg"><button onclick="forget(\''+jsq(k)+'\')">Olvidar</button></div></div>';}).join(""):'<p>Aún no aprende lugares.</p>';
