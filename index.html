@@ -710,6 +710,8 @@ body.capturando #app{padding-bottom:0;}
 .capbar{display:flex;gap:10px;align-items:flex-end;margin:12px 0 6px;}
 .capbar textarea{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--text);
   font-size:15px;font-family:inherit;padding:12px 14px;resize:none;max-height:34vh;line-height:1.35;}
+.capadd{flex:0 0 44px;height:44px;align-self:center;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--acc);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .capmic{flex:0 0 54px;height:54px;border-radius:50%;border:none;background:#fff;color:var(--acc);
   display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.18);}
 .capmic.rec{background:#e0453a;color:#fff;animation:cappulse 1.4s ease-in-out infinite;}
@@ -949,6 +951,7 @@ var RULES = [
   ["getyourguide","Actividades"],["get your guide","Actividades"],       /* 3/3 */
   ["flywheel","Flywheel"],                                  /* 54/58 (Flywheel + Flywheel Otros) */
   /* v6.9.3 — reglas salidas del dictado real de Daniel (agosto 2026) */
+  ["fondo de ahorro","HP Otros"],["hp otros","HP Otros"],["hp","HP"],   /* nómina de Daniel (hasta ago-2026) */
   ["regalo","Regalos"],["regalos","Regalos"],["regalito","Regalos"],["regalitos","Regalos"],
   ["apuestas","Apuestas"],["alergologo","Consultas/Estudios"],
   ["fan fest","Salidas"],["estadio","Salidas"],["s a t","Impuestos"],
@@ -2032,14 +2035,22 @@ function aprendizajeEn(texto, campo, corr, minN){
 }
 
 /* ---------------------- parseo principal ---------------------- */
+/* "con (el) Tag de Eurotrip, 2026" al FINAL de la frase → {text sin el tag, tag}.
+   Se aplica sobre la frase COMPLETA antes de cualquier corte por comas: si no,
+   la coma de "Eurotrip, 2026" partía el texto y el "2026" se volvía un
+   movimiento de $2,026. */
+function extraerTag(text){
+  var tag=null;
+  var t=String(text||"").replace(/(?:\besto\s+para\s+)?(?:\bpara\s+)?\bcon\s+(?:el\s+)?tag\s+(?:de\s+)?([^]+?)\s*$/i,
+    function(m0,g){ tag=g.replace(/[.,]+/g," ").replace(/\s+/g," ").trim(); return " "; });
+  return {text:t, tag:tag};
+}
 function parseText(text, ctx){
   ctx=ctx||{}; var baseISO=ctx.today||todayISO();
   text=stripGreeting(text);
   /* "con (el) Tag de Eurotrip, 2026" al FINAL: se captura como tag y se quita
      antes de todo (el "2026" del nombre ya no compite como monto) */
-  var tagsCap=null;
-  text=String(text||"").replace(/(?:\besto\s+para\s+)?(?:\bpara\s+)?\bcon\s+(?:el\s+)?tag\s+(?:de\s+)?([^]+?)\s*$/i,
-    function(m0,g){ tagsCap=g.replace(/[.,]+/g," ").replace(/\s+/g," ").trim(); return " "; });
+  var tg=extraerTag(text); text=tg.text; var tagsCap=tg.tag||(ctx.tagHeredado||null);
 
   /* 1º conjunto/personal y quién pagó — ANTES que el detector de regalos,
      para que "efectivo … pagó ratona conjunto" sea gasto compartido y no un regalo */
@@ -2207,6 +2218,8 @@ function splitMovements(text){
 function parseMulti(text, ctx){
   ctx=ctx||{};
   text=stripGreeting(text);
+  var tgM=extraerTag(text); text=tgM.text;
+  if(tgM.tag) ctx=Object.assign({},ctx,{tagHeredado:tgM.tag});   /* todas las piezas lo heredan */
   var today=ctx.today||todayISO();
   // 1º conectores (coma/"y"/";"…); 2º por montos (dictado sin puntuación)
   /* La coma separa movimientos ("200 en tacos, 300 en uber") PERO también es
@@ -3791,12 +3804,18 @@ function capCloudDraft(f){
   var type=String(f.transaction||"").trim()||(raw<0?"Ingreso":"Egreso");
   var cat=String(f.account||"").trim()||null;
   var msi=(Number(f.meses)||1); if(!(msi>1)) msi=1;
+  /* el tag «ratones» en la fila del Inbox marca gasto conjunto (Claude no tiene
+     otra columna para decirlo); la etiqueta se quita porque el export la vuelve
+     a poner sola (E.exportTags) y quedaría doble */
+  var tags=String(f.tags||""), sh=/\bratones\b/i.test(tags);
+  if(sh) tags=tags.split(",").map(function(t){return t.trim();}).filter(function(t){return t&&!/^ratones$/i.test(t);}).join(", ");
   return {kind:"txn",date:String(f.date||E.todayISO()),amount:Math.abs(raw),type:type,
     category:cat,account:String(f.paymentMethod||"").trim()||"Cash",
-    place:String(f.place||""),details:String(f.details||""),tags:String(f.tags||""),
-    expenseType:cat?(String(f.expenseType||"")||etFor(cat,type)):"",
-    msi:msi,scope:"personal",
-    _frase:"",_conf:null,_msiAviso:null,_cloudId:f.id,_cloudFp:cloudFp(f)};
+    place:String(f.place||""),details:String(f.details||""),tags:tags,
+    expenseType:(cat&&!sh)?(String(f.expenseType||"")||etFor(cat,type)):"",
+    msi:msi,scope:sh?"shared":"personal",
+    paidBy:sh?prof():undefined,splitP1:sh?defaultSplit():undefined,
+    _frase:String(f.details||""),_conf:null,_msiAviso:null,_cloudId:f.id,_cloudFp:cloudFp(f)};
 }
 function capFetchCloud(){
   var cfg=maestroCfg();
@@ -3866,7 +3885,12 @@ function capGapGo(iso){ V.capGapOff=true; capSetDate(iso); }
 /* ---- la cola en pantalla ---- */
 function viewCapture(){
   var items=CAP.items;
-  var cards=items.map(function(m,i){
+  /* Las que piden revisión van AL FINAL: como la cola crece hacia arriba y el
+     scroll se queda pegado al dock, el final es lo primero que ves. Se ordena
+     solo la vista; `i` sigue siendo el índice real en CAP.items. */
+  var orden=items.map(function(m,i){ return i; }).sort(function(a,b){
+    var da=capDudas(items[a]).length?1:0, db=capDudas(items[b]).length?1:0; return (da-db)||(a-b); });
+  var cards=orden.map(function(i){ var m=items[i];
     var dudas=capDudas(m), amb=dudas.length?" dudo":"";
     var linea2,linea3="";
     if(m.kind==="transfer"){
@@ -3946,7 +3970,10 @@ function viewCapture(){
     '<div class="capdock">'+
       (dudosos?('<div class="capaviso">'+dudosos+' por revisar antes de guardar</div>'):'')+
       '<div class="capbar">'+
-        '<textarea id="capText" rows="2" placeholder="dicta o pega: «350 súper con bbva»" oninput="autoGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.metaKey){event.preventDefault();capSubmit();}"></textarea>'+
+        /* pegar varios renglones se agrega solo (en la compu nadie quiere dar Enter);
+           y el botón ↵ es para cuando escribes uno y no tienes teclado a la mano */
+        '<textarea id="capText" rows="2" placeholder="dicta o pega: «350 súper con bbva»" oninput="autoGrow(this)" onpaste="setTimeout(function(){ var t=document.getElementById(\'capText\'); if(t&&/\\n/.test(t.value)) capSubmit(); },60)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.metaKey){event.preventDefault();capSubmit();}"></textarea>'+
+        '<button class="capadd" onclick="capSubmit()" title="Agregar a la cola" aria-label="Agregar">'+ico("plus",22)+'</button>'+
         '<button class="capmic'+(recognizing?" rec":"")+'" id="micBig" onclick="startDictation()">'+ico(recognizing?"stop":"mic",24)+'</button>'+
       '</div>'+
       '<div class="capfoot">'+
@@ -4894,15 +4921,24 @@ function sendWebhook(){
   var pend=E.activeEntries(liveEntries()).slice().sort(function(a,b){ return (a.date+"~"+(a.createdAt||0))<(b.date+"~"+(b.createdAt||0))?-1:1; })
     .filter(function(e){return !e.exported&&exportMine(e);});
   if(!pend.length){ setWh("No hay pendientes por enviar."); return; }
-  var normal=[],tdc=[],shRows=[];
+  /* idsNormal/idsTdc (v6.9.6): arrays PARALELOS a normal/tdc con el id de la
+     entrada de cada fila, para que el Sheet maestro (2.2.2) no vuelva a
+     escribir lo que ya recibió aunque dos dispositivos manden lo mismo antes
+     de que `exported` sincronice. Una transferencia entre cuentas expande a
+     dos filas: id|out (sale) e id|in (llega). El resto del formato no cambia. */
+  var normal=[],tdc=[],idsNormal=[],idsTdc=[],shRows=[];
   pend.forEach(function(e){
-    E.expandEntry(e).forEach(function(x){ (x.tab==="tdc"?tdc:normal).push(x.row); });
+    var xs=E.expandEntry(e);
+    xs.forEach(function(x,i){
+      var id=(xs.length>1)?(e.id+(i===0?"|out":"|in")):e.id;
+      if(x.tab==="tdc"){ tdc.push(x.row); idsTdc.push(id); } else { normal.push(x.row); idsNormal.push(id); }
+    });
     if(e.scope==="shared"&&e.kind!=="transfer") shRows.push(E.sharedRow(e,names()));
   });
   var jobs=[];
   if(normal.length||tdc.length){
     if(!ok(url)){ setWh("Pon la URL de tu sheet personal."); return; }
-    jobs.push(fetch(url,{method:"POST",mode:"no-cors",body:JSON.stringify({normal:normal,tdc:tdc,colsNormal:E.COLS_NORMAL,colsTDC:E.COLS_TDC})}));
+    jobs.push(fetch(url,{method:"POST",mode:"no-cors",body:JSON.stringify({normal:normal,tdc:tdc,colsNormal:E.COLS_NORMAL,colsTDC:E.COLS_TDC,idsNormal:idsNormal,idsTdc:idsTdc})}));
   }
   if(shRows.length){
     if(!ok(urlS)){ setWh("Hay Ratones pendientes: pon la URL del sheet compartido."); return; }
@@ -5981,7 +6017,12 @@ function saveSheet(){
     if(capEditIndex>=0 && capEditIndex<CAP.items.length) CAP.items[capEditIndex]=obj;
     else CAP.items.push(obj);            /* la cola encogió mientras editabas: no se pierde */
     capEditIndex=null; draft=null; draftId=null;
-    capSave(); dismissSheet(); render(); return;
+    /* guardar una tarjetita NO manda la cola hasta arriba: se conserva el scroll
+       (el innerHTML nuevo lo reseteaba y había que volver a bajar cada vez) */
+    var __st=(function(){ var l=document.querySelector(".caplist"); return l?l.scrollTop:null; })();
+    capSave(); dismissSheet(); render();
+    if(__st!=null){ var l2=document.querySelector(".caplist"); if(l2) l2.scrollTop=__st; }
+    return;
   }
   if(draftMultiIndex!=null){ multi[draftMultiIndex]=obj; __multiDirty=true; draftMultiIndex=null; draft=null; draftId=null; renderMulti(); return; }
   var mkRec=(obj.kind==="txn" && !draftId && d.repeat && d.repeat!=="none");
