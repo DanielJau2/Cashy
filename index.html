@@ -3801,6 +3801,19 @@ function maestroCfg(){
    cuenta (nombres históricos de esas columnas). */
 function capCloudDraft(f){
   var raw=Number(f.amount)||0;
+  /* v6.9.7: traspaso / pago de TDC. Claude lo manda como UNA fila con la
+     convención del pipeline para pagos de tarjeta: categoría Transferencias,
+     paymentMethod = cuenta que SALE, place = cuenta que RECIBE. Sin esto caía
+     como Egreso suelto de categoría Transferencias: la cuenta destino nunca
+     subía y, al reenviarse por el webhook, el pago de TDC no abonaba la tarjeta. */
+  var nombres=E.accounts().map(function(a){ return a.name; });
+  var de=String(f.paymentMethod||"").trim(), a=String(f.place||"").trim();
+  if(/^transferencias$/i.test(String(f.account||"").trim()) && de!==a &&
+     nombres.indexOf(de)>=0 && nombres.indexOf(a)>=0){
+    return {kind:"transfer",date:String(f.date||E.todayISO()),amount:Math.abs(raw),toAmount:null,
+      fromAccount:de,toAccount:a,details:String(f.details||""),msi:1,
+      _frase:String(f.details||""),_conf:null,_msiAviso:null,_cloudId:f.id,_cloudFp:cloudFp(f)};
+  }
   var type=String(f.transaction||"").trim()||(raw<0?"Ingreso":"Egreso");
   var cat=String(f.account||"").trim()||null;
   var msi=(Number(f.meses)||1); if(!(msi>1)) msi=1;
