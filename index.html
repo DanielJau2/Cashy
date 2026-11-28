@@ -26,7 +26,7 @@ try{var __d=JSON.parse(localStorage.getItem("cashy_db_v1"));if(__d&&__d.settings
   --fd:var(--fb); --fbrand:'Sora',var(--fb);
   --ease:cubic-bezier(0.22,1,0.36,1);
   --safeb:env(safe-area-inset-bottom,0px); --safet:env(safe-area-inset-top,0px);
-  --tabh:64px;
+  --tabh:86px;
   --gold:#b7791f; --gold-dim:#b7791f;
 }
 :root, [data-theme="light"]{
@@ -904,20 +904,25 @@ body{font-feature-settings:"tnum" 1;}
 .capmic{background:var(--accbg);color:var(--accfg);box-shadow:none;}
 .capquick button.on{background:var(--accbg);border-color:var(--accbg);color:var(--accfg);}
 #toast{box-shadow:0 8px 24px rgba(0,0,0,.12);border-radius:12px;font-weight:500;}
-/* barra de pestañas nativa: ícono + texto, de borde a borde */
-.tabbar{bottom:0;left:0;right:0;justify-content:center;pointer-events:auto;
-  background:var(--glassbar);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);
-  border-top:1px solid var(--glassbrd);padding:0 0 var(--safeb);}
-.tabbar .inner{display:flex;gap:0;width:100%;max-width:560px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
-  border:none;border-radius:0;padding:6px 8px 4px;box-shadow:none;touch-action:auto;}
-.tabbar button{flex:1 1 0;width:auto;height:52px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  font-size:10.5px;font-weight:500;color:var(--faint);transition:color .15s var(--ease);background:none!important;}
-.tabbar button span{display:block;}
-.tabbar button svg{width:22px;height:22px;}
+/* barra de pestañas: píldora flotante de vidrio con indicador que sigue el dedo (regresa en v7.1) */
+:root,[data-theme="light"]{--pillbg:rgba(255,255,255,.58);--pillbrd:rgba(255,255,255,.8);--pillind:rgba(23,23,23,.07);
+  --pillsh:0 10px 30px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.7);}
+[data-theme="dark"]{--pillbg:rgba(44,44,47,.5);--pillbrd:rgba(255,255,255,.12);--pillind:rgba(255,255,255,.1);
+  --pillsh:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);}
+.tabbar{bottom:calc(var(--safeb) + 12px);left:0;right:0;justify-content:center;pointer-events:none;
+  background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:none;padding:0;}
+.tabbar .inner{pointer-events:auto;position:relative;touch-action:none;display:flex;align-items:center;gap:6px;width:auto;max-width:none;
+  background:var(--pillbg);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);
+  border:1px solid var(--pillbrd);border-radius:34px;padding:8px 10px;box-shadow:var(--pillsh);}
+.tabbar button{flex:0 0 auto;display:grid;place-items:center;width:56px;height:46px;border-radius:23px;font-size:0;color:var(--dim);
+  background:none!important;position:relative;z-index:1;transition:transform .16s cubic-bezier(.2,.9,.3,1.4),color .2s ease;}
+.tabbar button span{display:none;}
+.tabbar button svg{width:23px;height:23px;}
 .tabbar button.on{color:var(--acc);}
-.tabbar button.on svg{animation:none;}
-.tabbar button:active{transform:scale(.96);}
-.tabind{display:none!important;}
+.tabbar button.on svg{animation:tabpop .3s cubic-bezier(.3,1.5,.5,1);}
+.tabbar button:active{transform:scale(.88);}
+.tabind{display:block;position:absolute;left:0;top:0;width:56px;height:46px;border-radius:23px;background:var(--pillind);z-index:0;
+  transition:transform .3s cubic-bezier(.25,1.35,.4,1);}
 .tabinit{top:2px;right:calc(50% - 20px);font-family:var(--fd);font-weight:600;font-size:10px;color:var(--acc);}
 .tabdot{top:6px;right:calc(50% - 16px);}
 #toast{bottom:calc(var(--safeb) + var(--tabh) + 16px);}
@@ -7286,7 +7291,39 @@ function moveTabInd(){
   ind.style.opacity="1";
   ind.style.transform="translate("+on.offsetLeft+"px,"+on.offsetTop+"px)";
 }
-/* v7: la barra es nativa (ícono + texto); ya no hay indicador que siga el dedo */
+/* deslizar el dedo sobre la píldora: el indicador te sigue y suelta con resorte */
+(function(){
+  var el=document.getElementById("tabs"); if(!el) return;
+  var drag=null;
+  function btns(){ return el.querySelectorAll("button"); }
+  el.addEventListener("touchstart",function(ev){
+    var t=ev.touches[0]; drag={x0:t.clientX,moved:false};
+  },{passive:true});
+  el.addEventListener("touchmove",function(ev){
+    if(!drag) return;
+    var t=ev.touches[0];
+    if(!drag.moved && Math.abs(t.clientX-drag.x0)<6) return;
+    drag.moved=true; __tabDrag=true;
+    var ind=document.getElementById("tabind"), bs=btns(); if(!ind||!bs.length) return;
+    var r=el.getBoundingClientRect(), half=bs[0].offsetWidth/2;
+    var first=bs[0], last=bs[bs.length-1];
+    var x=Math.max(first.offsetLeft, Math.min(last.offsetLeft, t.clientX-r.left-half));
+    ind.style.transition="none";
+    ind.style.transform="translate("+x+"px,"+first.offsetTop+"px)";
+    var order=tabsDelPerfil().map(function(z){ return z[0]; }), best=0, bd=1e9;
+    for(var i=0;i<bs.length;i++){ var d=Math.abs(bs[i].offsetLeft-x); if(d<bd){bd=d;best=i;} }
+    if(order[best] && order[best]!==V.tab && V.tab!=="set"){ go(order[best]); }
+  },{passive:true});
+  el.addEventListener("touchend",function(){
+    if(drag&&drag.moved){
+      __tabDrag=false;
+      var ind=document.getElementById("tabind");
+      if(ind){ ind.style.transition=""; }
+      renderTabs(); /* hace snap con resorte */
+    }
+    drag=null; __tabDrag=false;
+  },{passive:true});
+})();
 snapshotBudgets();
 capLoad();
 panelLoad();
