@@ -2837,6 +2837,19 @@ var PlanMotor = (function () {
     });
     return out.length ? out : porDef.slice();
   }
+  /* «20» / «19, 20» / [20,19] → [20,19] (en orden de preferencia) */
+  function aDias(v, porDef) {
+    var out = [];
+    String(Array.isArray(v) ? v.join(",") : (v == null ? "" : v)).split(/[^0-9]+/).forEach(function (x) {
+      var n = +x; if (x && n >= 1 && n <= 28 && out.indexOf(n) < 0) out.push(n);
+    });
+    return out.length ? out : porDef.slice();
+  }
+  /* el día que toca en ese mes: el primero de la lista que caiga en un día de semana permitido */
+  function diaBoda(b, ym) {
+    for (var i = 0; i < b.dias.length; i++) if (b.semana.indexOf(diaSemana(ym, b.dias[i])) >= 0) return b.dias[i];
+    return 0;
+  }
   function semanaTexto(arr) { return arr.map(function (d) { return DIAS[d]; }).join(", "); }
   /* Escrituración en Jalisco (2026): ITP (tabla Zapopan; GDL ≈ igual) + notario (arancel + IVA) + registro/certificados/avalúo ≈ 1.1% */
   var ITP = [[10000000, 314200, 0.034], [5000000, 149200, 0.033], [3000000, 85200, 0.032], [2500000, 69700, 0.031], [2000000, 54700, 0.030],
@@ -2865,7 +2878,7 @@ var PlanMotor = (function () {
         karen: { nombre: "Karen", ingreso: 29000, ingresoUsd: 0, bonoUsd: 0, gasto: 10000, ahorro: 300000, subcuenta: 59300, usarSubcuenta: true }
       },
       tipoCambio: 18, colchon: 150000, rendimiento: 0.065, inflacion: 0.04, alzaIngresos: 0.04, limitePago: 0.30, alzaProveedores: 0.05,
-      excedenteACapital: false, reservaExtra: 100000,
+      excedentePct: 0, reservaExtra: 100000,
       riesgo: { persona: "", meses: 6, desde: "" },
       casas: [
         casaBase("Zona sur · $3M", 3000000),
@@ -2874,8 +2887,8 @@ var PlanMotor = (function () {
         casaBase("Cofinavit Karen · $3.5M", 3500000, { infonavitMonto: 1000000 })
       ],
       boda: {
-        civil: { invitados: 40, porInvitado: 1500, fijos: 15000, aporte: 0, fechaMin: mesMas(inicio, 3), dia: 20, semana: [6, 0] },
-        iglesia: { invitados: 150, porInvitado: 2800, fijos: 152000, aporte: 0, fechaMin: mesMas(inicio, 9), dia: 19, semana: [6] }
+        civil: { invitados: 40, porInvitado: 1500, fijos: 15000, aporte: 0, fechaMin: mesMas(inicio, 3), dias: [20], semana: [6, 0] },
+        iglesia: { invitados: 150, porInvitado: 2800, fijos: 152000, aporte: 0, fechaMin: mesMas(inicio, 9), dias: [20, 19], semana: [6] }
       },
       casaSel: 0, orden: "civil-casa-iglesia"
     };
@@ -2894,7 +2907,8 @@ var PlanMotor = (function () {
     });
     ["tipoCambio", "colchon", "rendimiento", "inflacion", "alzaIngresos", "limitePago", "alzaProveedores", "reservaExtra"].forEach(function (k2) { r[k2] = num(e[k2], d[k2]); });
     if (!(r.tipoCambio > 0)) r.tipoCambio = d.tipoCambio;
-    r.excedenteACapital = e.excedenteACapital === true || e.excedenteACapital === "Sí";
+    /* % de lo que sobra (arriba de fondo + reserva) que va a capital. Compat: excedenteACapital=true → 100% */
+    r.excedentePct = Math.max(0, Math.min(1, num(e.excedentePct, (e.excedenteACapital === true || e.excedenteACapital === "Sí") ? 1 : 0)));
     var rg = e.riesgo || {}, rp = String(rg.persona || "").toLowerCase();
     r.riesgo = { persona: rp.indexOf("dan") === 0 ? "daniel" : rp.indexOf("kar") === 0 ? "karen" : "", meses: Math.max(0, num(rg.meses, 6)), desde: aYM(rg.desde, "") };
     var cs = (e.casas && e.casas.length) ? e.casas : d.casas;
@@ -2908,7 +2922,7 @@ var PlanMotor = (function () {
     ["civil", "iglesia"].forEach(function (t) {
       var x = (e.boda && e.boda[t]) || {}, b = d.boda[t];
       r.boda[t] = { invitados: num(x.invitados, b.invitados), porInvitado: num(x.porInvitado, b.porInvitado), fijos: num(x.fijos, b.fijos),
-        aporte: num(x.aporte, b.aporte), fechaMin: aYM(x.fechaMin, b.fechaMin), dia: Math.max(1, Math.min(28, num(x.dia, b.dia))),
+        aporte: num(x.aporte, b.aporte), fechaMin: aYM(x.fechaMin, b.fechaMin), dias: aDias(x.dias != null ? x.dias : x.dia, b.dias),
         semana: aSemana(x.semana, b.semana) };
     });
     r.casaSel = Math.max(0, Math.min(r.casas.length - 1, num(e.casaSel, 0)));
@@ -2922,7 +2936,7 @@ var PlanMotor = (function () {
 
   /* ---------- totales de la pareja ---------- */
   /* ingreso FIJO al mes (MXN + USD × tipo de cambio). El bono trimestral va aparte:
-     entra al ahorro en mar/jun/sep/dic, pero el banco no lo cuenta (conservador). */
+     entra al ahorro en ene/abr/jul/oct, pero el banco no lo cuenta (conservador). */
   function ingresoPersona(e, p) { var x = e.personas[p]; return x.ingreso + x.ingresoUsd * e.tipoCambio; }
   function bonoPersona(e, p) { return e.personas[p].bonoUsd * e.tipoCambio; }
   function ingresoTotal(e) { return ingresoPersona(e, "daniel") + ingresoPersona(e, "karen"); }
@@ -3034,7 +3048,7 @@ var PlanMotor = (function () {
     for (var t = 0; t < N; t++) {
       var ym = mesMas(e.inicio, t), fa = Math.pow(1 + e.alzaIngresos, Math.floor(t / 12)), fi = Math.pow(1 + e.inflacion, Math.floor(t / 12));
       var sinIngreso = e.riesgo.persona && rIni !== null && t >= rIni && t < rIni + e.riesgo.meses ? e.riesgo.persona : "";
-      var ingreso = 0, bono = 0, trimestre = (+ym.slice(5, 7)) % 3 === 0;
+      var ingreso = 0, bono = 0, trimestre = (+ym.slice(5, 7)) % 3 === 1; /* bono ARQ: ene, abr, jul, oct */
       ["daniel", "karen"].forEach(function (q) {
         if (q === sinIngreso) return;
         ingreso += ingresoPersona(e, q) * fa;
@@ -3054,7 +3068,7 @@ var PlanMotor = (function () {
           var ev = grupo[k];
           var fmin = ev === "casa" ? (c.fechaMin || e.inicio) : e.boda[ev].fechaMin;
           if (mesesEntre(fmin, ym) < 0) { listo = false; break; }
-          if (ev !== "casa" && e.boda[ev].semana.indexOf(diaSemana(ym, e.boda[ev].dia)) < 0) { listo = false; break; }
+          if (ev !== "casa" && !diaBoda(e.boda[ev], ym)) { listo = false; break; }
           if (ev === "casa") {
             var x = costoCasa(c, e, t);
             if (x.pagoMensual > e.limitePago * ingreso) { listo = false; motivo = "pago"; break; }
@@ -3071,15 +3085,15 @@ var PlanMotor = (function () {
             evs.push("Casa $" + Math.round(cc.precio / 1000) + "k");
           } else {
             var cb = costoBoda(e.boda[ev2], e, t);
-            hechos[ev2] = { mes: ym, etiqueta: etiquetaBoda(ym, e.boda[ev2].dia), costo: cb };
+            hechos[ev2] = { mes: ym, etiqueta: etiquetaBoda(ym, diaBoda(e.boda[ev2], ym)), costo: cb };
             evs.push((ev2 === "civil" ? "Boda civil" : "Boda iglesia"));
           }
         }
         saldo -= costo; pasos.shift(); motivo = "";
       }
       /* todo lo que sobre arriba del fondo + reserva, a capital (cuando ya no falta ningún evento) */
-      if (L && !pasos.length && e.excedenteACapital) {
-        var sobra = saldo - e.colchon - e.reservaExtra;
+      if (L && !pasos.length && e.excedentePct > 0) {
+        var sobra = (saldo - e.colchon - e.reservaExtra) * e.excedentePct;
         if (sobra > 0) {
           var aB = Math.min(L.banco, sobra); L.banco -= aB;
           var aI = Math.min(L.inf, sobra - aB); L.inf -= aI;
@@ -5471,16 +5485,22 @@ function daySheetGo(id){ openEdit(id); }
 var PLANV={sub:"casa",r:null,msg:"",busy:false};
 function planEntrada(){
   var sm=DB.sharedMeta;
-  if(!sm.plan||typeof sm.plan!=="object"){ sm.plan=PlanMotor.porDefecto(); sm.plan.v=2; }
+  if(!sm.plan||typeof sm.plan!=="object"){ sm.plan=PlanMotor.porDefecto(); sm.plan.v=3; }
   /* v2 (30-nov-2026): Daniel gana en USD (6,250/mes + 5,000 por trimestre), ahorro ~850k,
      escrituración con tabla de Jalisco, bodas en sábado/domingo 20 y sábado 19 */
-  if(sm.plan.v!==2){ var p=sm.plan, d=(p.personas&&p.personas.daniel)||{};
+  if(!(sm.plan.v>=2)){ var p=sm.plan, d=(p.personas&&p.personas.daniel)||{};
     if(d.ingresoUsd==null){ d.ingreso=0; d.ingresoUsd=6250; d.bonoUsd=5000; }
     if(!(d.ahorro>=850000)) d.ahorro=850000;
     (p.casas||[]).forEach(function(c){ if(c.escrituracionPct===0.06) c.escrituracionPct=0; });
     if(p.boda&&p.boda.iglesia){ p.boda.iglesia.dia=19; p.boda.iglesia.semana=[6]; }
     if(p.boda&&p.boda.civil){ p.boda.civil.dia=20; p.boda.civil.semana=[6,0]; }
     p.v=2; }
+  /* v3 (1-dic-2026): iglesia también en sábado 20; «lo que sobre a capital» pasa a porcentaje */
+  if(sm.plan.v===2){ var q=sm.plan;
+    if(q.boda&&q.boda.iglesia){ q.boda.iglesia.dias=[20,19]; delete q.boda.iglesia.dia; }
+    if(q.boda&&q.boda.civil){ q.boda.civil.dias=[20]; delete q.boda.civil.dia; }
+    if(q.excedenteACapital===true){ q.excedentePct=1; } delete q.excedenteACapital;
+    q.v=3; }
   return sm.plan;
 }
 function planCalc(){ PLANV.r=PlanMotor.calcular(planEntrada()); return PLANV.r; }
@@ -5593,10 +5613,9 @@ function planCasaHTML(){
     planSlider(P+"plusvalia","Plusvalía al año",0,0.12,0.005,"pct","El precio sube mientras juntan")+
     '</div>'+
     '<div class="card"><div class="k">Pagar menos intereses</div>'+
-    '<button class="btn ghost mini" style="margin:8px 0 4px" onclick="planSet(\'excedenteACapital\','+(!e.excedenteACapital)+')">'+
-      (e.excedenteACapital?"Lo que sobre va a capital":"Lo que sobre se queda ahorrado")+'</button>'+
-    '<div class="pnota">Ya con las bodas hechas, cada mes lo que pase del fondo + reserva se abona a la hipoteca. Por ley, en créditos de hasta 900 mil UDIS el banco no puede cobrar por pagar antes.</div>'+
-    (e.excedenteACapital?planSlider("reservaExtra","Reserva además del fondo",0,500000,10000,"k"):"")+
+    planSlider("excedentePct","De lo que sobra, a capital",0,1,0.05,"pct","Ya con las bodas hechas, cada mes: lo que pase del fondo + reserva × este %. 0% = apagado")+
+    '<div class="pnota">Por ley, en créditos de hasta 900 mil UDIS el banco no puede cobrar por pagar antes.</div>'+
+    planSlider("reservaExtra","Reserva además del fondo",0,800000,10000,"k")+
     '</div>';
 }
 function planBodaHTML(){
@@ -5607,7 +5626,7 @@ function planBodaHTML(){
       planNum(P+"fijos","Gastos fijos (vestido, foto, música, anillos…)")+
       planNum(P+"aporte","Aporte de familias","No cuenten mucho con esto")+
       '</div>'; };
-  return '<p class="pnota" style="margin:0 4px 4px">Civil: sábado o domingo 20 · Iglesia: sábado 19 (la fiesta pasa al 20). El plan solo elige meses donde caen así.</p>'+
+  return '<p class="pnota" style="margin:0 4px 4px">Civil: sábado o domingo 20 · Iglesia: sábado 20, o sábado 19 (la fiesta pasa al 20). El plan solo elige meses donde caen así.</p>'+
     b("civil","Boda civil")+b("iglesia","Boda por la iglesia");
 }
 function planBaseHTML(){
@@ -5680,7 +5699,7 @@ function planTraer(){
     .then(function(r){ return r.json(); }).then(function(j){
       PLANV.busy=false;
       if(!j||!j.ok){ PLANV.msg="El Sheet respondió: "+((j&&j.error)||"error"); render(); return; }
-      if(j.entrada&&typeof j.entrada==="object"){ var ent=j.entrada; ent.v=2; DB.sharedMeta.plan=ent; }
+      if(j.entrada&&typeof j.entrada==="object"){ var ent=j.entrada; ent.v=3; DB.sharedMeta.plan=ent; }
       var b=j.baseReal||{};
       PLANV.msg="Listo: plan del Sheet."+(b.ahorroNeto?" Ahorro neto en Conciliación: "+planK(b.ahorroNeto)+".":"");
       planCommit(); render();
