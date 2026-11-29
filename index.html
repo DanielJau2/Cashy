@@ -2879,7 +2879,7 @@ var PlanMotor = (function () {
       },
       tipoCambio: 18, colchon: 150000, rendimiento: 0.065, inflacion: 0.04, alzaIngresos: 0.04, limitePago: 0.30, alzaProveedores: 0.05,
       excedentePct: 0, reservaExtra: 100000,
-      riesgo: { persona: "", meses: 6, desde: "" },
+      riesgo: { persona: "", meses: 6, desde: "", ingresoNuevo: null },
       casas: [
         casaBase("Zona sur · $3M", 3000000),
         casaBase("Cruz del Sur · $3.5M", 3500000),
@@ -2910,7 +2910,10 @@ var PlanMotor = (function () {
     /* % de lo que sobra (arriba de fondo + reserva) que va a capital. Compat: excedenteACapital=true → 100% */
     r.excedentePct = Math.max(0, Math.min(1, num(e.excedentePct, (e.excedenteACapital === true || e.excedenteACapital === "Sí") ? 1 : 0)));
     var rg = e.riesgo || {}, rp = String(rg.persona || "").toLowerCase();
-    r.riesgo = { persona: rp.indexOf("dan") === 0 ? "daniel" : rp.indexOf("kar") === 0 ? "karen" : "", meses: Math.max(0, num(rg.meses, 6)), desde: aYM(rg.desde, "") };
+    /* ingresoNuevo: lo que gana DESPUÉS de los meses sin ingreso (MXN/mes, sin bono). Vacío = regresa al mismo. */
+    var inN = (rg.ingresoNuevo === "" || rg.ingresoNuevo == null || !isFinite(Number(rg.ingresoNuevo))) ? null : Math.max(0, Number(rg.ingresoNuevo));
+    r.riesgo = { persona: rp.indexOf("dan") === 0 ? "daniel" : rp.indexOf("kar") === 0 ? "karen" : "", meses: Math.max(0, num(rg.meses, 6)), desde: aYM(rg.desde, ""),
+      ingresoNuevo: inN };
     var cs = (e.casas && e.casas.length) ? e.casas : d.casas;
     r.casas = cs.map(function (c, i) {
       var b = casaBase("", 0), o = {};
@@ -2983,14 +2986,14 @@ var PlanMotor = (function () {
     }
     if (L.banco < 0.005) L.banco = 0;
     if (L.inf < 0.005) L.inf = 0;
-    return { interes: ib + ii, capital: cb + ci + ex, seguro: seg, pago: ib + ii + cb + ci + seg + ex, saldo: L.banco + L.inf };
+    return { interes: ib + ii, capital: cb + ci, extra: ex, seguro: seg, pago: ib + ii + cb + ci + seg + ex, saldo: L.banco + L.inf };
   }
   function amortizar(cc, c, conAdelantos) {
     var L = nuevoPrestamo(cc, c), p, anual = [], tot = { intereses: 0, seguros: 0, pagado: 0, meses: 0 }, a = null;
     while ((p = pasoPrestamo(L, conAdelantos ? c.adelantoMensual : 0, conAdelantos ? c.adelantoAnual : 0)) && L.mes <= 600) {
       tot.intereses += p.interes; tot.seguros += p.seguro; tot.pagado += p.pago; tot.meses = L.mes;
-      if (!a || (L.mes - 1) % 12 === 0) { a = { anio: Math.ceil(L.mes / 12), pagado: 0, intereses: 0, capital: 0, seguros: 0, saldo: 0 }; anual.push(a); }
-      a.pagado += p.pago; a.intereses += p.interes; a.capital += p.capital; a.seguros += p.seguro; a.saldo = p.saldo;
+      if (!a || (L.mes - 1) % 12 === 0) { a = { anio: Math.ceil(L.mes / 12), pagado: 0, intereses: 0, capital: 0, extra: 0, seguros: 0, saldo: 0 }; anual.push(a); }
+      a.pagado += p.pago; a.intereses += p.interes; a.capital += p.capital; a.extra += p.extra; a.seguros += p.seguro; a.saldo = p.saldo;
     }
     tot.anual = anual;
     return tot;
@@ -3043,20 +3046,23 @@ var PlanMotor = (function () {
   function simular(e, casaIdx, ordenClave, conFilas) {
     var c = e.casas[casaIdx] || e.casas[0], orden = ordenPorClave(ordenClave) || ORDENES[0];
     var N = Math.round(e.anios * 12), saldo = ahorroTotal(e), subLibres = subcuentasUsables(e);
-    var pasos = orden.pasos.slice(), hechos = {}, L = null, cc = null, filas = [], minSaldo = saldo, motivo = "";
+    var pasos = orden.pasos.slice(), hechos = {}, L = null, cc = null, filas = [], minSaldo = saldo, motivo = "", prest = [];
     var gasBase = gastoTotal(e), rIni = e.riesgo.desde ? mesesEntre(e.inicio, e.riesgo.desde) : null;
     for (var t = 0; t < N; t++) {
       var ym = mesMas(e.inicio, t), fa = Math.pow(1 + e.alzaIngresos, Math.floor(t / 12)), fi = Math.pow(1 + e.inflacion, Math.floor(t / 12));
       var sinIngreso = e.riesgo.persona && rIni !== null && t >= rIni && t < rIni + e.riesgo.meses ? e.riesgo.persona : "";
+      var cambio = e.riesgo.persona && rIni !== null && t >= rIni + e.riesgo.meses && e.riesgo.ingresoNuevo !== null ? e.riesgo.persona : "";
       var ingreso = 0, bono = 0, trimestre = (+ym.slice(5, 7)) % 3 === 1; /* bono ARQ: ene, abr, jul, oct */
       ["daniel", "karen"].forEach(function (q) {
         if (q === sinIngreso) return;
+        if (q === cambio) { ingreso += e.riesgo.ingresoNuevo * fa; return; } /* trabajo nuevo: ese ingreso, sin bono */
         ingreso += ingresoPersona(e, q) * fa;
         if (trimestre) bono += bonoPersona(e, q) * fa;
       });
       var gasto = gasBase * fi, rend = saldo > 0 ? saldo * e.rendimiento / 12 : 0, pagoCasa = 0, aCapital = 0, evs = [];
+      var paso = null;
       if (L) {
-        var paso = pasoPrestamo(L, c.adelantoMensual, c.adelantoAnual);
+        paso = pasoPrestamo(L, c.adelantoMensual, c.adelantoAnual);
         pagoCasa = (paso ? paso.pago : 0) + c.mantenimiento * fi;
       }
       var ahorro = ingreso + bono - gasto - pagoCasa;
@@ -3101,6 +3107,8 @@ var PlanMotor = (function () {
           if (L.banco < 0.005) L.banco = 0; if (L.inf < 0.005) L.inf = 0;
         }
       }
+      if (paso || aCapital) prest.push({ mes: ym, interes: paso ? paso.interes : 0, capital: paso ? paso.capital : 0,
+        extra: (paso ? paso.extra : 0) + aCapital, seguro: paso ? paso.seguro : 0, saldo: L.banco + L.inf });
       if (L && !hechos.liquidada && L.banco + L.inf <= 0.005) { hechos.liquidada = { mes: ym, etiqueta: etiquetaMes(ym), costo: 0 }; evs.push("Casa liquidada"); }
       if (saldo < minSaldo) minSaldo = saldo;
       var deuda = L ? L.banco + L.inf : 0, valor = cc ? cc.precio * Math.pow(1 + c.plusvalia, (t - mesesEntre(e.inicio, hechos.casa.mes)) / 12) : 0;
@@ -3108,9 +3116,24 @@ var PlanMotor = (function () {
         ahorro: ahorro, eventos: evs.join(" + "), saldo: saldo, deuda: deuda, valorCasa: valor, patrimonio: saldo + subLibres + valor - deuda });
     }
     var fin = { saldo: saldo, deuda: L ? L.banco + L.inf : 0 };
+    /* después del horizonte: el préstamo sigue con los adelantos fijos hasta liquidarse */
+    var liquida = hechos.liquidada ? hechos.liquidada.etiqueta : "", ymX = mesMas(e.inicio, N - 1), guard = 0;
+    while (L && L.banco + L.inf > 0.005 && guard++ < 600) {
+      ymX = mesMas(ymX, 1);
+      var px = pasoPrestamo(L, c.adelantoMensual, c.adelantoAnual); if (!px) break;
+      prest.push({ mes: ymX, interes: px.interes, capital: px.capital, extra: px.extra, seguro: px.seguro, saldo: px.saldo });
+      if (L.banco + L.inf <= 0.005) liquida = etiquetaMes(ymX);
+    }
+    var anual = [], a = null, totInt = 0;
+    prest.forEach(function (m, i) {
+      if (i % 12 === 0) { a = { anio: i / 12 + 1, desde: m.mes, pagado: 0, intereses: 0, capital: 0, extra: 0, seguros: 0, saldo: 0 }; anual.push(a); }
+      a.intereses += m.interes; a.capital += m.capital; a.extra += m.extra; a.seguros += m.seguro;
+      a.pagado += m.interes + m.capital + m.extra + m.seguro; a.saldo = m.saldo; totInt += m.interes;
+    });
     var valorFin = cc ? cc.precio * Math.pow(1 + c.plusvalia, (N - 1 - mesesEntre(e.inicio, hechos.casa.mes)) / 12) : 0;
     return { casa: c.nombre, orden: orden.nombre, ordenClave: orden.clave, hechos: hechos, pendientes: pasos.map(function (g) { return g.join("+"); }),
-      motivo: pasos.length ? (motivo || "efectivo") : "", minSaldo: minSaldo,
+      motivo: pasos.length ? (motivo || "efectivo") : "", minSaldo: minSaldo, colchon: e.colchon,
+      liquida: liquida, interesesPlan: cc ? totInt : null, amortizacion: anual,
       patrimonioFinal: fin.saldo + subLibres + valorFin - fin.deuda, filas: filas };
   }
 
@@ -3121,7 +3144,7 @@ var PlanMotor = (function () {
       if (h[k]) out.push([nom, h[k].etiqueta, h[k].costo]);
       else out.push([nom, sim.motivo === "pago" && k === "casa" ? "El pago no cabe en su ingreso" : "No alcanza en el plazo", null]);
     });
-    if (h.liquidada) out.push(["Casa liquidada", h.liquidada.etiqueta, null]);
+    if (sim.liquida) out.push(["Casa liquidada", sim.liquida, null]);
     return out;
   }
 
@@ -3133,7 +3156,9 @@ var PlanMotor = (function () {
         out.push({ casa: c.nombre, orden: o.nombre, civil: s.hechos.civil ? s.hechos.civil.etiqueta : "—",
           casaMes: s.hechos.casa ? s.hechos.casa.etiqueta : (s.motivo === "pago" ? "pago no cabe" : "—"),
           iglesia: s.hechos.iglesia ? s.hechos.iglesia.etiqueta : "—",
-          todoListo: s.pendientes.length ? "—" : etiquetaMes(ultimoMes(s.hechos)), minSaldo: s.minSaldo, patrimonio: s.patrimonioFinal });
+          todoListo: s.pendientes.length ? "—" : etiquetaMes(ultimoMes(Object.keys(s.hechos).filter(function (k) { return k !== "liquidada"; })
+            .reduce(function (o, k) { o[k] = s.hechos[k]; return o; }, {}))),
+          liquida: s.liquida || "—", interesesPlan: s.interesesPlan, minSaldo: s.minSaldo, bajoFondo: s.minSaldo < e.colchon - 1, patrimonio: s.patrimonioFinal });
       });
     });
     return out;
@@ -5565,7 +5590,8 @@ function planHeroHTML(){
     '<div class="pevs">'+linea("civil","Boda civil")+linea("casa","Casa")+linea("iglesia","Boda iglesia")+'</div>'+
     (h.liquidada?'<div class="psub" style="margin:10px 0 0">Liquidan la casa en '+esc(h.liquidada.etiqueta)+'</div>':'')+
     '<div class="pfoot">Ahorro más bajo en el camino '+esc(planK(s.minSaldo))+' · fondo de emergencia '+esc(planK(e.colchon))+
-    (e.riesgo.persona?' · simulando que '+esc(e.riesgo.persona==="daniel"?"Daniel":"Karen")+' pierde su ingreso '+e.riesgo.meses+' meses':'')+'</div>'+
+    (e.riesgo.persona?' · simulando que '+esc(e.riesgo.persona==="daniel"?"Daniel":"Karen")+' pierde su ingreso '+e.riesgo.meses+' meses'+
+      (e.riesgo.ingresoNuevo!=null?' y luego gana '+esc(planK(e.riesgo.ingresoNuevo))+' al mes':''):'')+'</div>'+
     '</div>';
 }
 function planResCasaHTML(){
@@ -5581,7 +5607,9 @@ function planResCasaHTML(){
     fila("Hoy",c.alcanzaHoy?'<em class="ppos">les alcanza</em>':('les faltan '+esc(planK(c.faltaEfectivo))))+
     fila("Precio máximo por pago",esc(planK(c.precioMaxPago)))+
     fila("Precio máximo con su efectivo de hoy",esc(planK(c.precioMaxEfectivo)))+
-    fila("Intereses en "+Math.round(c.anios)+" años",esc(planK(c.intereses)))+
+    fila("Sin abonar nada extra: intereses en "+Math.round(c.anios)+" años",esc(planK(c.intereses)))+
+    (r.plan.interesesPlan!=null?fila("Con su plan: liquidan en",esc(r.plan.liquida||"—"),true)+
+      fila("Con su plan: intereses",esc(planK(r.plan.interesesPlan))+' <em class="ppos">−'+esc(planK(c.intereses-r.plan.interesesPlan))+'</em>'):"")+
     ((planGet("casas."+e.casaSel+".adelantoMensual")||planGet("casas."+e.casaSel+".adelantoAnual"))?
       fila("Con adelantos","terminan en "+(Math.round(c.aniosConAdelantos*10)/10)+" años y se ahorran "+esc(planK(c.ahorroIntereses))):"")+
     '</div>';
@@ -5676,7 +5704,11 @@ function planRiesgoHTML(){
     (ag.fondoRecomendado>e.colchon+1?'<button class="btn ghost mini" style="margin-top:8px" onclick="planSet(\'colchon\','+(Math.ceil(ag.fondoRecomendado/10000)*10000)+')">Subir el fondo a '+esc(planK(Math.ceil(ag.fondoRecomendado/10000)*10000))+'</button>':'')+
     '</div>'+
     '<div class="card"><div class="k">Simularlo en la línea de tiempo</div><div class="chips pchips wrap" style="margin-top:8px">'+quien+'</div>'+
-    (e.riesgo.persona?planSlider("riesgo.meses","Meses sin ingreso (justo después de comprar)",1,24,1,"meses"):'')+
+    (e.riesgo.persona?planSlider("riesgo.meses","Meses sin ingreso (justo después de comprar)",1,24,1,"meses")+
+      '<div class="field"><div class="fl">Ingreso después, MXN / mes</div><input inputmode="decimal" placeholder="Vacío = el mismo de hoy" value="'+(e.riesgo.ingresoNuevo==null?"":e.riesgo.ingresoNuevo)+'" '+
+      'onchange="var v=String(this.value).replace(/[^0-9.]/g,\'\');planSet(\'riesgo.ingresoNuevo\',v===\'\'?null:Number(v))"></div>'+
+      '<button class="btn ghost mini" onclick="planSet(\'riesgo.ingresoNuevo\','+Math.round(PlanMotor.ingresoPersona(e,(e.riesgo.persona==="daniel"?"karen":"daniel")))+')">Lo mismo que '+(e.riesgo.persona==="daniel"?"Karen":"Daniel")+'</button>'+
+      '<div class="pnota">Al terminar los meses sin ingreso gana esto (sin bono). Vacío = regresa a su ingreso de hoy.</div>':'')+
     '<div class="pnota">Arriba ves si el plan aguanta: el ahorro no debería bajar del fondo.</div></div>'+
     '<div class="card"><div class="k">Si cambia el dólar</div>'+planSlider("tipoCambio","Tipo de cambio USD → MXN",15,22,0.05,"tc")+
     '<div class="pnota">Tu ingreso de ARQ depende de esto; el banco solo cuenta el ingreso fijo, no el bono.</div></div>';
