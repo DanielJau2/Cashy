@@ -2794,6 +2794,7 @@ if(typeof module!=="undefined"&&module.exports) module.exports=api; else root.Ca
 var PlanMotor = (function () {
   "use strict";
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
   var ORDENES = [
     { clave: "civil-casa-iglesia", nombre: "Civil → Casa → Iglesia", pasos: [["civil"], ["casa"], ["iglesia"]] },
     { clave: "casa-civil-iglesia", nombre: "Casa → Civil → Iglesia", pasos: [["casa"], ["civil"], ["iglesia"]] },
@@ -2822,11 +2823,35 @@ var PlanMotor = (function () {
   }
   function mesesEntre(a, b) { return (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)); }
   function etiquetaMes(ym, dia) { return (dia ? dia + " " : "") + MESES[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4); }
+  function diaSemana(ym, dia) { return new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, dia, 12).getDay(); }
+  function etiquetaBoda(ym, dia) { return DIAS[diaSemana(ym, dia)] + " " + etiquetaMes(ym, dia); }
+  /* «sáb, dom» / [6,0] / "6,0" → [6,0] */
+  function aSemana(v, porDef) {
+    if (Array.isArray(v)) v = v.join(",");
+    var s = String(v == null ? "" : v).toLowerCase(), out = [];
+    if (!s.trim()) return porDef.slice();
+    s.split(/[ ,;\/y]+/).forEach(function (x) {
+      x = x.trim(); if (!x) return;
+      if (/^\d$/.test(x)) { out.push(+x); return; }
+      for (var i = 0; i < DIAS.length; i++) if (x.slice(0, 2) === DIAS[i].slice(0, 2).normalize("NFD").replace(/[\u0300-\u036f]/g, "") || x.slice(0, 3) === DIAS[i]) { out.push(i); return; }
+    });
+    return out.length ? out : porDef.slice();
+  }
+  function semanaTexto(arr) { return arr.map(function (d) { return DIAS[d]; }).join(", "); }
+  /* Escrituración en Jalisco (2026): ITP (tabla Zapopan; GDL ≈ igual) + notario (arancel + IVA) + registro/certificados/avalúo ≈ 1.1% */
+  var ITP = [[10000000, 314200, 0.034], [5000000, 149200, 0.033], [3000000, 85200, 0.032], [2500000, 69700, 0.031], [2000000, 54700, 0.030],
+    [1500000, 40200, 0.029], [1000000, 26200, 0.028], [500000, 12700, 0.027], [300000, 7500, 0.026], [0, 0, 0.025]];
+  function itp(p) { for (var i = 0; i < ITP.length; i++) if (p >= ITP[i][0]) return ITP[i][1] + (p - ITP[i][0]) * ITP[i][2]; return 0; }
+  function notario(p) {
+    var h = p >= 4812844 ? 63048 + (p - 4812844) * 0.0065 : p >= 1925138 ? 38503 + (p - 1925138) * 0.0085 : p * 0.02;
+    return h * 1.16;
+  }
+  function escrituracion(p) { return { itp: itp(p), notario: notario(p), registro: p * 0.011, total: itp(p) + notario(p) + p * 0.011 }; }
 
   /* ---------- valores por defecto (investigación nov-2026, docs/plan-casa-boda-investigacion.md) ---------- */
   function casaBase(nombre, precio, extra) {
     var c = { nombre: nombre, precio: precio, enganchePct: 0.20, tasa: 0.105, plazo: 20, infonavitMonto: 0, tasaInfonavit: 0.1045,
-      escrituracionPct: 0.06, aperturaPct: 0.01, avaluo: 10000, seguroVida: 0.60, seguroDanos: 0.16, mudanza: 80000,
+      escrituracionPct: 0, aperturaPct: 0.01, avaluo: 10000, seguroVida: 0.60, seguroDanos: 0.16, mudanza: 80000,
       mantenimiento: 2500, adelantoMensual: 0, adelantoAnual: 0, plusvalia: 0.07, fechaMin: "" };
     for (var k in (extra || {})) c[k] = extra[k];
     return c;
@@ -2836,10 +2861,12 @@ var PlanMotor = (function () {
     return {
       inicio: inicio, anios: 8,
       personas: {
-        daniel: { nombre: "Daniel", ingreso: 0, gasto: 0, ahorro: 0, subcuenta: 79600, usarSubcuenta: true },
-        karen: { nombre: "Karen", ingreso: 29000, gasto: 10000, ahorro: 300000, subcuenta: 59300, usarSubcuenta: true }
+        daniel: { nombre: "Daniel", ingreso: 0, ingresoUsd: 6250, bonoUsd: 5000, gasto: 25000, ahorro: 850000, subcuenta: 79600, usarSubcuenta: true },
+        karen: { nombre: "Karen", ingreso: 29000, ingresoUsd: 0, bonoUsd: 0, gasto: 10000, ahorro: 300000, subcuenta: 59300, usarSubcuenta: true }
       },
-      colchon: 150000, rendimiento: 0.065, inflacion: 0.04, alzaIngresos: 0.04, limitePago: 0.30, alzaProveedores: 0.05,
+      tipoCambio: 18, colchon: 150000, rendimiento: 0.065, inflacion: 0.04, alzaIngresos: 0.04, limitePago: 0.30, alzaProveedores: 0.05,
+      excedenteACapital: false, reservaExtra: 100000,
+      riesgo: { persona: "", meses: 6, desde: "" },
       casas: [
         casaBase("Zona sur · $3M", 3000000),
         casaBase("Cruz del Sur · $3.5M", 3500000),
@@ -2847,8 +2874,8 @@ var PlanMotor = (function () {
         casaBase("Cofinavit Karen · $3.5M", 3500000, { infonavitMonto: 1000000 })
       ],
       boda: {
-        civil: { invitados: 40, porInvitado: 1500, fijos: 15000, aporte: 0, fechaMin: mesMas(inicio, 3), dia: 20 },
-        iglesia: { invitados: 150, porInvitado: 2800, fijos: 152000, aporte: 0, fechaMin: mesMas(inicio, 9), dia: 20 }
+        civil: { invitados: 40, porInvitado: 1500, fijos: 15000, aporte: 0, fechaMin: mesMas(inicio, 3), dia: 20, semana: [6, 0] },
+        iglesia: { invitados: 150, porInvitado: 2800, fijos: 152000, aporte: 0, fechaMin: mesMas(inicio, 9), dia: 19, semana: [6] }
       },
       casaSel: 0, orden: "civil-casa-iglesia"
     };
@@ -2860,11 +2887,16 @@ var PlanMotor = (function () {
     r.personas = {};
     ["daniel", "karen"].forEach(function (p) {
       var x = (e.personas && e.personas[p]) || {}, b = d.personas[p];
-      r.personas[p] = { nombre: x.nombre || b.nombre, ingreso: num(x.ingreso, b.ingreso), gasto: num(x.gasto, b.gasto),
+      r.personas[p] = { nombre: x.nombre || b.nombre, ingreso: num(x.ingreso, b.ingreso), ingresoUsd: num(x.ingresoUsd, b.ingresoUsd),
+        bonoUsd: num(x.bonoUsd, b.bonoUsd), gasto: num(x.gasto, b.gasto),
         ahorro: num(x.ahorro, b.ahorro), subcuenta: num(x.subcuenta, b.subcuenta),
         usarSubcuenta: x.usarSubcuenta === undefined ? b.usarSubcuenta : !!x.usarSubcuenta && x.usarSubcuenta !== "No" };
     });
-    ["colchon", "rendimiento", "inflacion", "alzaIngresos", "limitePago", "alzaProveedores"].forEach(function (k2) { r[k2] = num(e[k2], d[k2]); });
+    ["tipoCambio", "colchon", "rendimiento", "inflacion", "alzaIngresos", "limitePago", "alzaProveedores", "reservaExtra"].forEach(function (k2) { r[k2] = num(e[k2], d[k2]); });
+    if (!(r.tipoCambio > 0)) r.tipoCambio = d.tipoCambio;
+    r.excedenteACapital = e.excedenteACapital === true || e.excedenteACapital === "Sí";
+    var rg = e.riesgo || {}, rp = String(rg.persona || "").toLowerCase();
+    r.riesgo = { persona: rp.indexOf("dan") === 0 ? "daniel" : rp.indexOf("kar") === 0 ? "karen" : "", meses: Math.max(0, num(rg.meses, 6)), desde: aYM(rg.desde, "") };
     var cs = (e.casas && e.casas.length) ? e.casas : d.casas;
     r.casas = cs.map(function (c, i) {
       var b = casaBase("", 0), o = {};
@@ -2876,7 +2908,8 @@ var PlanMotor = (function () {
     ["civil", "iglesia"].forEach(function (t) {
       var x = (e.boda && e.boda[t]) || {}, b = d.boda[t];
       r.boda[t] = { invitados: num(x.invitados, b.invitados), porInvitado: num(x.porInvitado, b.porInvitado), fijos: num(x.fijos, b.fijos),
-        aporte: num(x.aporte, b.aporte), fechaMin: aYM(x.fechaMin, b.fechaMin), dia: num(x.dia, b.dia) };
+        aporte: num(x.aporte, b.aporte), fechaMin: aYM(x.fechaMin, b.fechaMin), dia: Math.max(1, Math.min(28, num(x.dia, b.dia))),
+        semana: aSemana(x.semana, b.semana) };
     });
     r.casaSel = Math.max(0, Math.min(r.casas.length - 1, num(e.casaSel, 0)));
     r.orden = ordenPorClave(e.orden) ? ordenPorClave(e.orden).clave : d.orden;
@@ -2888,7 +2921,11 @@ var PlanMotor = (function () {
   }
 
   /* ---------- totales de la pareja ---------- */
-  function ingresoTotal(e) { return e.personas.daniel.ingreso + e.personas.karen.ingreso; }
+  /* ingreso FIJO al mes (MXN + USD × tipo de cambio). El bono trimestral va aparte:
+     entra al ahorro en mar/jun/sep/dic, pero el banco no lo cuenta (conservador). */
+  function ingresoPersona(e, p) { var x = e.personas[p]; return x.ingreso + x.ingresoUsd * e.tipoCambio; }
+  function bonoPersona(e, p) { return e.personas[p].bonoUsd * e.tipoCambio; }
+  function ingresoTotal(e) { return ingresoPersona(e, "daniel") + ingresoPersona(e, "karen"); }
   function gastoTotal(e) { return e.personas.daniel.gasto + e.personas.karen.gasto; }
   function ahorroTotal(e) { return e.personas.daniel.ahorro + e.personas.karen.ahorro; }
   function subcuentasUsables(e) {
@@ -2902,13 +2939,14 @@ var PlanMotor = (function () {
     var enganche = precio * c.enganchePct, credito = precio - enganche;
     var inf = Math.min(Math.max(c.infonavitMonto, 0), credito), banco = credito - inf;
     var sub = Math.min(subcuentasUsables(e), enganche);
-    var gastos = precio * c.escrituracionPct + banco * c.aperturaPct + c.avaluo;
+    var esc = c.escrituracionPct > 0 ? { total: precio * c.escrituracionPct } : escrituracion(precio);
+    var gastos = esc.total + banco * c.aperturaPct + c.avaluo;
     var efectivo = (enganche - sub) + gastos + c.mudanza;
     var n = Math.round(c.plazo * 12);
     var pagoBanco = pmt(c.tasa / 12, n, banco), pagoInf = pmt(c.tasaInfonavit / 12, n, inf);
     var seguros = c.seguroVida * credito / 1000 + c.seguroDanos * precio / 1000 + 36;
     return { precio: precio, enganche: enganche, credito: credito, banco: banco, infonavit: inf, subcuentaUsada: sub,
-      gastos: gastos, efectivo: efectivo, pagoBanco: pagoBanco, pagoInfonavit: pagoInf, seguros: seguros,
+      gastos: gastos, escrituracion: esc.total, apertura: banco * c.aperturaPct, avaluo: c.avaluo, efectivo: efectivo, pagoBanco: pagoBanco, pagoInfonavit: pagoInf, seguros: seguros,
       pagoMensual: pagoBanco + pagoInf + seguros };
   }
 
@@ -2963,12 +3001,26 @@ var PlanMotor = (function () {
       faltaEfectivo: Math.max(0, cc.efectivo - disp), alcanzaHoy: disp >= cc.efectivo && cc.pagoMensual <= e.limitePago * ing,
       precioMaxPago: precioMax(c, e, function (x) { return x.pagoMensual <= e.limitePago * ing; }),
       precioMaxEfectivo: precioMax(c, e, function (x) { return x.efectivo <= disp; }),
+      escrituracion: cc.escrituracion, apertura: cc.apertura, avaluo: cc.avaluo,
+      aguante: aguante(e, cc.pagoMensual + c.mantenimiento),
       intereses: sin.intereses, totalPagado: sin.pagado, anios: sin.meses / 12,
       interesesConAdelantos: con.intereses, aniosConAdelantos: con.meses / 12, ahorroIntereses: sin.intereses - con.intereses,
       anual: con.anual
     };
   }
 
+  /* Si uno se queda sin ingreso: cuántos meses aguanta el fondo pagando la casa. */
+  function aguante(e, costoCasaMes) {
+    var out = {}, peor = 0;
+    ["daniel", "karen"].forEach(function (p) {
+      var otro = p === "daniel" ? "karen" : "daniel";
+      var deficit = gastoTotal(e) + costoCasaMes - ingresoPersona(e, otro);
+      out[p] = deficit > 0 ? e.colchon / deficit : null; /* null = el otro ingreso alcanza */
+      if (deficit > peor) peor = deficit;
+    });
+    out.fondoRecomendado = 6 * peor;
+    return out;
+  }
   function costoBoda(b, e, t) {
     return Math.max(0, (b.invitados * b.porInvitado + b.fijos) * Math.pow(1 + e.alzaProveedores, t / 12) - b.aporte);
   }
@@ -2978,15 +3030,22 @@ var PlanMotor = (function () {
     var c = e.casas[casaIdx] || e.casas[0], orden = ordenPorClave(ordenClave) || ORDENES[0];
     var N = Math.round(e.anios * 12), saldo = ahorroTotal(e), subLibres = subcuentasUsables(e);
     var pasos = orden.pasos.slice(), hechos = {}, L = null, cc = null, filas = [], minSaldo = saldo, motivo = "";
-    var p = e.personas, ingBase = ingresoTotal(e), gasBase = gastoTotal(e);
+    var gasBase = gastoTotal(e), rIni = e.riesgo.desde ? mesesEntre(e.inicio, e.riesgo.desde) : null;
     for (var t = 0; t < N; t++) {
       var ym = mesMas(e.inicio, t), fa = Math.pow(1 + e.alzaIngresos, Math.floor(t / 12)), fi = Math.pow(1 + e.inflacion, Math.floor(t / 12));
-      var ingreso = ingBase * fa, gasto = gasBase * fi, rend = saldo > 0 ? saldo * e.rendimiento / 12 : 0, pagoCasa = 0, evs = [];
+      var sinIngreso = e.riesgo.persona && rIni !== null && t >= rIni && t < rIni + e.riesgo.meses ? e.riesgo.persona : "";
+      var ingreso = 0, bono = 0, trimestre = (+ym.slice(5, 7)) % 3 === 0;
+      ["daniel", "karen"].forEach(function (q) {
+        if (q === sinIngreso) return;
+        ingreso += ingresoPersona(e, q) * fa;
+        if (trimestre) bono += bonoPersona(e, q) * fa;
+      });
+      var gasto = gasBase * fi, rend = saldo > 0 ? saldo * e.rendimiento / 12 : 0, pagoCasa = 0, aCapital = 0, evs = [];
       if (L) {
         var paso = pasoPrestamo(L, c.adelantoMensual, c.adelantoAnual);
         pagoCasa = (paso ? paso.pago : 0) + c.mantenimiento * fi;
       }
-      var ahorro = ingreso - gasto - pagoCasa;
+      var ahorro = ingreso + bono - gasto - pagoCasa;
       saldo += rend + ahorro;
       /* eventos: el siguiente paso del orden, si ya es su fecha y alcanza sin tocar el colchón */
       while (pasos.length) {
@@ -2995,6 +3054,7 @@ var PlanMotor = (function () {
           var ev = grupo[k];
           var fmin = ev === "casa" ? (c.fechaMin || e.inicio) : e.boda[ev].fechaMin;
           if (mesesEntre(fmin, ym) < 0) { listo = false; break; }
+          if (ev !== "casa" && e.boda[ev].semana.indexOf(diaSemana(ym, e.boda[ev].dia)) < 0) { listo = false; break; }
           if (ev === "casa") {
             var x = costoCasa(c, e, t);
             if (x.pagoMensual > e.limitePago * ingreso) { listo = false; motivo = "pago"; break; }
@@ -3007,18 +3067,30 @@ var PlanMotor = (function () {
           if (ev2 === "casa") {
             cc = costoCasa(c, e, t); L = nuevoPrestamo(cc, c); subLibres = Math.max(0, subLibres - cc.subcuentaUsada);
             hechos.casa = { mes: ym, etiqueta: etiquetaMes(ym), costo: cc.efectivo, precio: cc.precio, pago: cc.pagoMensual };
+            if (e.riesgo.persona && !e.riesgo.desde) rIni = t + 1; /* la prueba: perder el ingreso justo después de comprar */
             evs.push("Casa $" + Math.round(cc.precio / 1000) + "k");
           } else {
             var cb = costoBoda(e.boda[ev2], e, t);
-            hechos[ev2] = { mes: ym, etiqueta: etiquetaMes(ym, e.boda[ev2].dia), costo: cb };
+            hechos[ev2] = { mes: ym, etiqueta: etiquetaBoda(ym, e.boda[ev2].dia), costo: cb };
             evs.push((ev2 === "civil" ? "Boda civil" : "Boda iglesia"));
           }
         }
         saldo -= costo; pasos.shift(); motivo = "";
       }
+      /* todo lo que sobre arriba del fondo + reserva, a capital (cuando ya no falta ningún evento) */
+      if (L && !pasos.length && e.excedenteACapital) {
+        var sobra = saldo - e.colchon - e.reservaExtra;
+        if (sobra > 0) {
+          var aB = Math.min(L.banco, sobra); L.banco -= aB;
+          var aI = Math.min(L.inf, sobra - aB); L.inf -= aI;
+          aCapital = aB + aI; saldo -= aCapital;
+          if (L.banco < 0.005) L.banco = 0; if (L.inf < 0.005) L.inf = 0;
+        }
+      }
+      if (L && !hechos.liquidada && L.banco + L.inf <= 0.005) { hechos.liquidada = { mes: ym, etiqueta: etiquetaMes(ym), costo: 0 }; evs.push("Casa liquidada"); }
       if (saldo < minSaldo) minSaldo = saldo;
       var deuda = L ? L.banco + L.inf : 0, valor = cc ? cc.precio * Math.pow(1 + c.plusvalia, (t - mesesEntre(e.inicio, hechos.casa.mes)) / 12) : 0;
-      if (conFilas) filas.push({ mes: ym, etiqueta: etiquetaMes(ym), ingresos: ingreso, gastos: gasto, pagoCasa: pagoCasa, rendimiento: rend,
+      if (conFilas) filas.push({ mes: ym, etiqueta: etiquetaMes(ym), ingresos: ingreso + bono, gastos: gasto, pagoCasa: pagoCasa + aCapital, aCapital: aCapital, rendimiento: rend,
         ahorro: ahorro, eventos: evs.join(" + "), saldo: saldo, deuda: deuda, valorCasa: valor, patrimonio: saldo + subLibres + valor - deuda });
     }
     var fin = { saldo: saldo, deuda: L ? L.banco + L.inf : 0 };
@@ -3035,6 +3107,7 @@ var PlanMotor = (function () {
       if (h[k]) out.push([nom, h[k].etiqueta, h[k].costo]);
       else out.push([nom, sim.motivo === "pago" && k === "casa" ? "El pago no cabe en su ingreso" : "No alcanza en el plazo", null]);
     });
+    if (h.liquidada) out.push(["Casa liquidada", h.liquidada.etiqueta, null]);
     return out;
   }
 
@@ -3060,10 +3133,11 @@ var PlanMotor = (function () {
     return { entrada: e, casas: casas, plan: sim, resumen: explicar(sim), comparar: comparar(e),
       totales: { ingreso: ingresoTotal(e), gasto: gastoTotal(e), ahorro: ahorroTotal(e), disponible: ahorroTotal(e) - e.colchon,
         subcuentas: subcuentasUsables(e), ahorroMensual: ingresoTotal(e) - gastoTotal(e),
+        bonoTrimestral: bonoPersona(e, "daniel") + bonoPersona(e, "karen"),
         bodaCivil: costoBoda(e.boda.civil, e, 0), bodaIglesia: costoBoda(e.boda.iglesia, e, 0) } };
   }
 
-  return { ORDENES: ORDENES, porDefecto: porDefecto, normalizar: normalizar, costoCasa: costoCasa, analizarCasa: analizarCasa,
+  return { ORDENES: ORDENES, DIAS: DIAS, semanaTexto: semanaTexto, escrituracion: escrituracion, ingresoPersona: ingresoPersona, porDefecto: porDefecto, normalizar: normalizar, costoCasa: costoCasa, analizarCasa: analizarCasa,
     simular: simular, comparar: comparar, calcular: calcular, explicar: explicar, pmt: pmt, mesMas: mesMas, etiquetaMes: etiquetaMes };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = PlanMotor;
@@ -5397,7 +5471,16 @@ function daySheetGo(id){ openEdit(id); }
 var PLANV={sub:"casa",r:null,msg:"",busy:false};
 function planEntrada(){
   var sm=DB.sharedMeta;
-  if(!sm.plan||typeof sm.plan!=="object"){ sm.plan=PlanMotor.porDefecto(); }
+  if(!sm.plan||typeof sm.plan!=="object"){ sm.plan=PlanMotor.porDefecto(); sm.plan.v=2; }
+  /* v2 (30-nov-2026): Daniel gana en USD (6,250/mes + 5,000 por trimestre), ahorro ~850k,
+     escrituración con tabla de Jalisco, bodas en sábado/domingo 20 y sábado 19 */
+  if(sm.plan.v!==2){ var p=sm.plan, d=(p.personas&&p.personas.daniel)||{};
+    if(d.ingresoUsd==null){ d.ingreso=0; d.ingresoUsd=6250; d.bonoUsd=5000; }
+    if(!(d.ahorro>=850000)) d.ahorro=850000;
+    (p.casas||[]).forEach(function(c){ if(c.escrituracionPct===0.06) c.escrituracionPct=0; });
+    if(p.boda&&p.boda.iglesia){ p.boda.iglesia.dia=19; p.boda.iglesia.semana=[6]; }
+    if(p.boda&&p.boda.civil){ p.boda.civil.dia=20; p.boda.civil.semana=[6,0]; }
+    p.v=2; }
   return sm.plan;
 }
 function planCalc(){ PLANV.r=PlanMotor.calcular(planEntrada()); return PLANV.r; }
@@ -5417,9 +5500,11 @@ function planIn(path,v,fmt){
 }
 function planCommit(){ touchSharedMeta(); save(); }
 function planSet(path,v){ planSetPath(path,v); planCommit(); render(); }
-function planFmt(f,v){ return f==="pct"?planPct(v):f==="anios"?(v+" años"):f==="n"?String(v):planK(v); }
+function planFmt(f,v){ return f==="pct"?planPct(v):f==="anios"?(v+" años"):f==="meses"?(v+" meses"):f==="tc"?("$"+Number(v).toFixed(2)):f==="n"?String(v):planK(v); }
 function planSlider(path,label,min,max,step,fmt,nota){
-  var v=Number(planGet(path))||0, id=path.replace(/\./g,"_");
+  var raw=planGet(path), v=Number(raw);
+  if(raw==null||!isFinite(v)){ var o=(PLANV.r||planCalc()).entrada, p=path.split("."); for(var i=0;i<p.length&&o!=null;i++) o=o[p[i]]; v=Number(o)||0; } /* el valor que usa el motor */
+  var id=path.replace(/\./g,"_");
   return '<div class="psl"><div class="psl1"><span>'+esc(label)+'</span><b id="pv_'+id+'">'+esc(planFmt(fmt,v))+'</b></div>'+
     '<input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" oninput="planIn(\''+path+'\',this.value,\''+fmt+'\')" onchange="planCommit()">'+
     (nota?'<div class="pnota">'+esc(nota)+'</div>':'')+'</div>';
@@ -5458,7 +5543,9 @@ function planHeroHTML(){
     (h.casa?'<div class="psub">Pagando '+esc(planK(h.casa.pago))+' al mes por una casa de '+esc(planK(h.casa.precio))+'</div>':'')+
     planChartSVG(s,e.colchon)+
     '<div class="pevs">'+linea("civil","Boda civil")+linea("casa","Casa")+linea("iglesia","Boda iglesia")+'</div>'+
-    '<div class="pfoot">Ahorro más bajo en el camino '+esc(planK(s.minSaldo))+' · fondo de emergencia '+esc(planK(e.colchon))+'</div>'+
+    (h.liquidada?'<div class="psub" style="margin:10px 0 0">Liquidan la casa en '+esc(h.liquidada.etiqueta)+'</div>':'')+
+    '<div class="pfoot">Ahorro más bajo en el camino '+esc(planK(s.minSaldo))+' · fondo de emergencia '+esc(planK(e.colchon))+
+    (e.riesgo.persona?' · simulando que '+esc(e.riesgo.persona==="daniel"?"Daniel":"Karen")+' pierde su ingreso '+e.riesgo.meses+' meses':'')+'</div>'+
     '</div>';
 }
 function planResCasaHTML(){
@@ -5467,9 +5554,10 @@ function planResCasaHTML(){
   return '<div class="card">'+
     fila("Efectivo que necesitan",esc(planK(c.efectivo)),true)+
     fila("· enganche menos subcuentas",esc(planK(c.enganche-c.subcuentaUsada)))+
-    fila("· escrituración, apertura y avalúo",esc(planK(c.gastos)))+
+    fila("· escrituración (ITP, notario, registro)",esc(planK(c.escrituracion)))+
+    fila("· comisión por apertura y avalúo",esc(planK(c.apertura+c.avaluo)))+
     fila("Pago mensual con seguros",esc(planK(c.pagoMensual)),true)+
-    fila("Parte de su ingreso",c.pctIngreso==null?"—":esc(planPct(c.pctIngreso))+(c.pctIngreso>e.limitePago?' <em class="pneg">arriba de '+esc(planPct(e.limitePago))+'</em>':''))+
+    fila("Parte de su ingreso fijo",c.pctIngreso==null?"—":esc(planPct(c.pctIngreso))+(c.pctIngreso>e.limitePago?' <em class="pneg">arriba de '+esc(planPct(e.limitePago))+'</em>':''))+
     fila("Hoy",c.alcanzaHoy?'<em class="ppos">les alcanza</em>':('les faltan '+esc(planK(c.faltaEfectivo))))+
     fila("Precio máximo por pago",esc(planK(c.precioMaxPago)))+
     fila("Precio máximo con su efectivo de hoy",esc(planK(c.precioMaxEfectivo)))+
@@ -5503,6 +5591,12 @@ function planCasaHTML(){
     planSlider(P+"adelantoMensual","Adelanto a capital cada mes",0,50000,1000,"k")+
     planSlider(P+"adelantoAnual","Adelanto a capital cada año",0,300000,10000,"k","Aguinaldo, bonos")+
     planSlider(P+"plusvalia","Plusvalía al año",0,0.12,0.005,"pct","El precio sube mientras juntan")+
+    '</div>'+
+    '<div class="card"><div class="k">Pagar menos intereses</div>'+
+    '<button class="btn ghost mini" style="margin:8px 0 4px" onclick="planSet(\'excedenteACapital\','+(!e.excedenteACapital)+')">'+
+      (e.excedenteACapital?"Lo que sobre va a capital":"Lo que sobre se queda ahorrado")+'</button>'+
+    '<div class="pnota">Ya con las bodas hechas, cada mes lo que pase del fondo + reserva se abona a la hipoteca. Por ley, en créditos de hasta 900 mil UDIS el banco no puede cobrar por pagar antes.</div>'+
+    (e.excedenteACapital?planSlider("reservaExtra","Reserva además del fondo",0,500000,10000,"k"):"")+
     '</div>';
 }
 function planBodaHTML(){
@@ -5513,23 +5607,26 @@ function planBodaHTML(){
       planNum(P+"fijos","Gastos fijos (vestido, foto, música, anillos…)")+
       planNum(P+"aporte","Aporte de familias","No cuenten mucho con esto")+
       '</div>'; };
-  return b("civil","Boda civil")+b("iglesia","Boda por la iglesia");
+  return '<p class="pnota" style="margin:0 4px 4px">Civil: sábado o domingo 20 · Iglesia: sábado 19 (la fiesta pasa al 20). El plan solo elige meses donde caen así.</p>'+
+    b("civil","Boda civil")+b("iglesia","Boda por la iglesia");
 }
 function planBaseHTML(){
   var e=planEntrada(), nm=names();
   var per=function(k,nom){ var P="personas."+k+".", usa=planGet(P+"usarSubcuenta")!==false;
-    return '<div class="sechead"><h3>'+esc(nom)+'</h3></div><div class="card"><div class="twocol">'+
-      planNum(P+"ingreso","Ingreso neto / mes")+planNum(P+"gasto","Gasto / mes")+'</div><div class="twocol">'+
+    var usd = k==="daniel" ? '<div class="twocol">'+planNum(P+"ingresoUsd","Ingreso USD / mes")+planNum(P+"bonoUsd","Bono USD / trimestre")+'</div>' : "";
+    return '<div class="sechead"><h3>'+esc(nom)+'</h3></div><div class="card">'+usd+'<div class="twocol">'+
+      planNum(P+"ingreso",k==="daniel"?"Otros ingresos MXN / mes":"Ingreso neto / mes")+planNum(P+"gasto","Gasto / mes")+'</div><div class="twocol">'+
       planNum(P+"ahorro","Ahorros")+planNum(P+"subcuenta","Subcuenta Infonavit")+'</div>'+
       '<button class="btn ghost mini" onclick="planSet(\''+P+'usarSubcuenta\','+(!usa)+')">'+(usa?"Su subcuenta entra al enganche":"Su subcuenta no se usa")+'</button></div>'; };
   var ordenes=PlanMotor.ORDENES.map(function(o){ return '<button class="chip'+(o.clave===e.orden?" on":"")+'" onclick="planSet(\'orden\',\''+o.clave+'\')">'+esc(o.nombre)+'</button>'; }).join("");
   var sheet = (prof()==="p1"&&maestroCfg()) ?
-    '<div class="card"><div class="k">Sheet maestro</div><p class="pnota">Trae tus números reales (promedio de 6 meses y ahorro neto) o guarda este plan en la pestaña «Plan Casa y Boda».</p>'+
-    '<div class="twocol"><button class="btn ghost mini" onclick="planTraer()"'+(PLANV.busy?" disabled":"")+'>Traer mis números</button>'+
+    '<div class="card"><div class="k">Sheet maestro</div><p class="pnota">Trae el plan tal como está en la pestaña «Plan Casa y Boda», o guarda ahí este.</p>'+
+    '<div class="twocol"><button class="btn ghost mini" onclick="planTraer()"'+(PLANV.busy?" disabled":"")+'>Traer del Sheet</button>'+
     '<button class="btn ghost mini" onclick="planGuardarSheet()"'+(PLANV.busy?" disabled":"")+'>Guardar en el Sheet</button></div>'+
     (PLANV.msg?'<p class="pnota">'+esc(PLANV.msg)+'</p>':'')+'</div>' : "";
   return '<div class="sechead"><h3>Orden</h3></div><div class="chips pchips wrap">'+ordenes+'</div>'+
-    '<div class="card">'+planSlider("colchon","Fondo de emergencia (no se toca)",0,600000,10000,"k")+
+    '<div class="card">'+planSlider("tipoCambio","Tipo de cambio USD → MXN",15,22,0.05,"tc","El de cuando pasas de ARQ a tus cuentas")+
+    planSlider("colchon","Fondo de emergencia (no se toca)",0,600000,10000,"k")+
     planSlider("rendimiento","Rendimiento del ahorro",0,0.12,0.0025,"pct","Cajitas / CETES ≈ 6.2–6.5%")+
     planSlider("limitePago","Pago máximo / ingreso",0.2,0.45,0.01,"pct","Los bancos usan 30%")+
     planSlider("alzaIngresos","Alza de sus ingresos al año",0,0.1,0.005,"pct")+'</div>'+
@@ -5548,13 +5645,30 @@ function planCompararHTML(){
     var x=r.comparar.filter(function(z){ return z.casa===c.nombre && (PlanMotor.ORDENES.filter(function(o){return o.nombre===z.orden;})[0]||{}).clave===e.orden; })[0]||{};
     return '<div class="prow"><span>'+esc(c.nombre)+'</span><span>'+esc(x.casaMes||"—")+' · '+esc(planK(c.pagoMensual))+'/mes</span></div>'; }).join("")+'</div>';
 }
+function planRiesgoHTML(){
+  var r=PLANV.r||planCalc(), e=r.entrada, c=r.casas[e.casaSel]; if(!c) return "";
+  var ag=c.aguante, txt=function(v){ return v===null?"el otro ingreso alcanza":(Math.round(v*10)/10)+" meses"; };
+  var quien=[["","Nadie"],["daniel","Daniel"],["karen","Karen"]].map(function(q){
+    return '<button class="chip'+(e.riesgo.persona===q[0]?" on":"")+'" onclick="planSet(\'riesgo.persona\',\''+q[0]+'\')">'+q[1]+'</button>'; }).join("");
+  return '<div class="card"><div class="k">Si uno se queda sin ingreso con '+esc(c.nombre)+'</div>'+
+    '<div class="prow"><span>Si Daniel pierde su ingreso, el fondo aguanta</span><span>'+esc(txt(ag.daniel))+'</span></div>'+
+    '<div class="prow"><span>Si Karen pierde su ingreso, el fondo aguanta</span><span>'+esc(txt(ag.karen))+'</span></div>'+
+    '<div class="prow b"><span>Fondo recomendado (6 meses)</span><span>'+esc(planK(ag.fondoRecomendado))+'</span></div>'+
+    (ag.fondoRecomendado>e.colchon+1?'<button class="btn ghost mini" style="margin-top:8px" onclick="planSet(\'colchon\','+(Math.ceil(ag.fondoRecomendado/10000)*10000)+')">Subir el fondo a '+esc(planK(Math.ceil(ag.fondoRecomendado/10000)*10000))+'</button>':'')+
+    '</div>'+
+    '<div class="card"><div class="k">Simularlo en la línea de tiempo</div><div class="chips pchips wrap" style="margin-top:8px">'+quien+'</div>'+
+    (e.riesgo.persona?planSlider("riesgo.meses","Meses sin ingreso (justo después de comprar)",1,24,1,"meses"):'')+
+    '<div class="pnota">Arriba ves si el plan aguanta: el ahorro no debería bajar del fondo.</div></div>'+
+    '<div class="card"><div class="k">Si cambia el dólar</div>'+planSlider("tipoCambio","Tipo de cambio USD → MXN",15,22,0.05,"tc")+
+    '<div class="pnota">Tu ingreso de ARQ depende de esto; el banco solo cuenta el ingreso fijo, no el bono.</div></div>';
+}
 function viewPlan(){
   /* primera vez en el cel de Daniel: trae sus números reales del Sheet */
-  if(!PLANV.auto && prof()==="p1" && maestroCfg() && !(Number(planGet("personas.daniel.ingreso"))>0)){ PLANV.auto=true; setTimeout(planTraer,0); }
+  if(!PLANV.auto && prof()==="p1" && maestroCfg() && !DB.sharedMeta.plan){ PLANV.auto=true; setTimeout(planTraer,0); }
   planCalc();
-  var subs=[["casa","Casa"],["boda","Boda"],["comparar","Comparar"],["base","Base"]];
+  var subs=[["casa","Casa"],["boda","Boda"],["comparar","Comparar"],["riesgo","¿Y si…?"],["base","Base"]];
   var seg='<div class="seg pseg">'+subs.map(function(s){ return '<button class="'+(PLANV.sub===s[0]?"on":"")+'" onclick="PLANV.sub=\''+s[0]+'\';render()">'+s[1]+'</button>'; }).join("")+'</div>';
-  var body = PLANV.sub==="casa"?planCasaHTML():PLANV.sub==="boda"?planBodaHTML():PLANV.sub==="comparar"?planCompararHTML():planBaseHTML();
+  var body = PLANV.sub==="casa"?planCasaHTML():PLANV.sub==="boda"?planBodaHTML():PLANV.sub==="comparar"?planCompararHTML():PLANV.sub==="riesgo"?planRiesgoHTML():planBaseHTML();
   var res = PLANV.sub==="casa"?planResCasaHTML():PLANV.sub==="boda"?planResBodaHTML():"";
   return '<div id="planHero">'+planHeroHTML()+'</div>'+seg+'<div id="planRes">'+res+'</div>'+body+
     '<p class="pnota" style="margin:14px 4px">Valores de arranque: tasas, escrituración y costos de boda en GDL a nov-2026. Todo se mueve. Lo ven los dos.</p>';
@@ -5566,9 +5680,9 @@ function planTraer(){
     .then(function(r){ return r.json(); }).then(function(j){
       PLANV.busy=false;
       if(!j||!j.ok){ PLANV.msg="El Sheet respondió: "+((j&&j.error)||"error"); render(); return; }
-      var b=j.baseReal||{}, d=planEntrada().personas.daniel;
-      d.ingreso=Math.round(b.ingresoArq||d.ingreso); d.gasto=Math.round(b.gastoProm||d.gasto); d.ahorro=Math.round(b.ahorroNeto||d.ahorro);
-      PLANV.msg="Listo: ingreso "+planK(d.ingreso)+" (ARQ), gasto prom. "+planK(d.gasto)+", ahorro neto "+planK(d.ahorro)+".";
+      if(j.entrada&&typeof j.entrada==="object"){ var ent=j.entrada; ent.v=2; DB.sharedMeta.plan=ent; }
+      var b=j.baseReal||{};
+      PLANV.msg="Listo: plan del Sheet."+(b.ahorroNeto?" Ahorro neto en Conciliación: "+planK(b.ahorroNeto)+".":"");
       planCommit(); render();
     }).catch(function(){ PLANV.busy=false; PLANV.msg="Sin conexión con el Sheet"; render(); });
 }
